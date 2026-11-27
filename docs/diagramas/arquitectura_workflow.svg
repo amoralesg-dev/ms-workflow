@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="760" viewBox="0 0 1360 760">
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .title { font-family: 'Segoe UI', Arial, sans-serif; font-size: 22px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; fill: #475569; }
+      .group-box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; rx: 10; ry: 10; }
+      .group-hdr { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 700; fill: #1e293b; }
+      .node-title { font-family: 'Segoe UI', Arial, sans-serif; font-size: 12.5px; font-weight: 700; fill: #0f172a; }
+      .node-sub { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10.5px; fill: #334155; }
+      .node-id { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #475569; }
+      .edge-label { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10.5px; font-weight: 600; fill: #1e293b; }
+      .edge-cond { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #334155; }
+      .edge { fill: none; stroke: #475569; stroke-width: 1.8; }
+      .edge-yes { fill: none; stroke: #15803d; stroke-width: 2; }
+      .edge-no { fill: none; stroke: #b91c1c; stroke-width: 1.8; stroke-dasharray: 6,4; }
+      .edge-ret { fill: none; stroke: #c2410c; stroke-width: 1.8; stroke-dasharray: 5,4; }
+      .badge { font-family: Consolas, 'Courier New', monospace; font-size: 10px; font-weight: 700; fill: #ffffff; }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-yes" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
+    </marker>
+    <marker id="arrow-no" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b91c1c"/>
+    </marker>
+    <marker id="arrow-ret" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#c2410c"/>
+    </marker>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1360" height="760"/>
+  <text class="title" x="32" y="40">Arquitectura Real — ms-workflow (Flowable 7.2.0 + Spring Boot 3.4.3)</text>
+  <text class="subtitle" x="32" y="62">Microservicio corporativo desacoplado de administración y ejecución de workflows BPMN 2.0</text>
+<rect class="group-box" x="30" y="90" width="270" height="310"/>
+  <text class="group-hdr" x="48" y="116">Aplicaciones Consumidoras</text><g filter="url(#shadow)">
+    <rect x="50" y="138" width="230" height="95" rx="8" ry="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/><text class="node-title" x="165" y="158" text-anchor="middle">Portales Frontend (Angular 21)</text><text class="node-sub" x="165" y="174" text-anchor="middle">OIDC PKCE + Bearer JWT</text><text class="node-sub" x="165" y="188" text-anchor="middle">poliza-electronica / Portales</text></g>
+<g filter="url(#shadow)">
+    <rect x="50" y="260" width="230" height="110" rx="8" ry="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/><text class="node-title" x="165" y="280" text-anchor="middle">Microservicios de Negocio</text><text class="node-sub" x="165" y="296" text-anchor="middle">ms-poliza-electronica (Outbox)</text><text class="node-sub" x="165" y="310" text-anchor="middle">Bearer JWT S2S o X-Service-Api-Key</text><text class="node-sub" x="165" y="324" text-anchor="middle">Otras apps en workflow_app_registry</text></g>
+<rect class="group-box" x="30" y="435" width="270" height="285"/>
+  <text class="group-hdr" x="48" y="461">IAM Corporativo (employee-portal)</text><g filter="url(#shadow)">
+    <rect x="50" y="485" width="230" height="95" rx="8" ry="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.8"/><text class="node-title" x="165" y="505" text-anchor="middle">Servidor OAuth2 / OIDC</text><text class="node-sub" x="165" y="521" text-anchor="middle">Emisor JWT RS256</text><text class="node-sub" x="165" y="535" text-anchor="middle">Endpoint /oauth2/jwks</text></g>
+<g filter="url(#shadow)">
+    <rect x="50" y="600" width="230" height="95" rx="8" ry="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.8"/><text class="node-title" x="165" y="620" text-anchor="middle">Claims de Autorización</text><text class="node-sub" x="165" y="636" text-anchor="middle">sub, roles, authorities</text><text class="node-sub" x="165" y="650" text-anchor="middle">permissions, costCenterCode / bu</text></g>
+<rect class="group-box" x="355" y="90" width="600" height="630"/>
+  <text class="group-hdr" x="375" y="116">ms-workflow (Puerto 8085 — Spring Boot 3.4.3 / Java 21)</text><g filter="url(#shadow)">
+    <rect x="380" y="140" width="550" height="82" rx="8" ry="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/><text class="node-title" x="655" y="160" text-anchor="middle">Cadena de Filtros y Seguridad (SecurityConfig)</text><text class="node-sub" x="655" y="176" text-anchor="middle">CorrelationIdFilter (X-Correlation-Id) -&gt; ServiceApiKeyAuthenticationFilter (SYSTEM_SERVICE)</text><text class="node-sub" x="655" y="190" text-anchor="middle">OAuth2 Resource Server (JwtDecoder JWKS) + CustomJwtAuthenticationConverter</text></g>
+<g filter="url(#shadow)">
+    <rect x="380" y="248" width="550" height="80" rx="8" ry="8" fill="#ecfeff" stroke="#0891b2" stroke-width="1.8"/><text class="node-title" x="655" y="268" text-anchor="middle">WorkflowController (/api/v1/workflows/**)</text><text class="node-sub" x="655" y="284" text-anchor="middle">11 endpoints REST (@Valid + @PreAuthorize)</text><text class="node-sub" x="655" y="298" text-anchor="middle">OpenAPI / Swagger UI (/swagger-ui.html) | Actuator (/actuator/health, /prometheus)</text></g>
+<g filter="url(#shadow)">
+    <rect x="380" y="355" width="340" height="115" rx="8" ry="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.8"/><text class="node-title" x="550" y="375" text-anchor="middle">WorkflowEngineServiceImpl</text><text class="node-sub" x="550" y="391" text-anchor="middle">Validación workflow_app_registry</text><text class="node-sub" x="550" y="405" text-anchor="middle">Idempotencia + Segregación de funciones (SoD)</text><text class="node-sub" x="550" y="419" text-anchor="middle">Bandeja my-tasks, claim, complete, history</text><text class="node-sub" x="550" y="433" text-anchor="middle">Diagrama PNG (DefaultProcessDiagramGenerator)</text></g>
+<g filter="url(#shadow)">
+    <rect x="740" y="355" width="190" height="115" rx="8" ry="8" fill="#fefce8" stroke="#ca8a04" stroke-width="1.8"/><text class="node-title" x="835" y="375" text-anchor="middle">WorkflowAutoStepDelegate</text><text class="node-sub" x="835" y="391" text-anchor="middle">JavaDelegate genérico</text><text class="node-sub" x="835" y="405" text-anchor="middle">serviceTask BPMN</text><text class="node-sub" x="835" y="419" text-anchor="middle">lastAutoStepId / timestamp</text></g>
+<g filter="url(#shadow)">
+    <rect x="380" y="500" width="550" height="195" rx="8" ry="8" fill="#fff7ed" stroke="#ea580c" stroke-width="1.8"/><text class="node-title" x="655" y="520" text-anchor="middle">Motor BPMN 2.0 — Flowable 7.2.0</text><text class="node-sub" x="655" y="536" text-anchor="middle">RepositoryService (auto-deploy classpath*:/processes/*.bpmn20.xml)</text><text class="node-sub" x="655" y="550" text-anchor="middle">RuntimeService (startProcessInstanceByKey, variables, activeActivityIds)</text><text class="node-sub" x="655" y="564" text-anchor="middle">TaskService (active tasks, candidateGroups, claim, comment, complete)</text><text class="node-sub" x="655" y="578" text-anchor="middle">HistoryService (HistoricProcessInstance, HistoricActivityInstance, HistoricVariable)</text><text class="node-sub" x="655" y="592" text-anchor="middle">async-executor-activate: false | database-schema-update: true</text></g>
+<rect class="group-box" x="1010" y="90" width="320" height="630"/>
+  <text class="group-hdr" x="1030" y="116">MySQL 8.0 (rassini_workflow_db)</text><g filter="url(#shadow)">
+    <rect x="1030" y="145" width="280" height="250" rx="8" ry="8" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.8"/><text class="node-title" x="1170" y="165" text-anchor="middle">Tablas Corporativas (Flyway V1/V2)</text><text class="node-sub" x="1170" y="181" text-anchor="middle">Hibernate ddl-auto: validate</text><text class="node-sub" x="1170" y="195" text-anchor="middle">• workflow_app_registry</text><text class="node-sub" x="1170" y="209" text-anchor="middle">• workflow_instance_link</text><text class="node-sub" x="1170" y="223" text-anchor="middle">• workflow_task_action_log</text><text class="node-sub" x="1170" y="237" text-anchor="middle">• workflow_notification</text><text class="node-sub" x="1170" y="251" text-anchor="middle"></text><text class="node-sub" x="1170" y="265" text-anchor="middle">Correlación genérica por:</text><text class="node-sub" x="1170" y="279" text-anchor="middle">application_code + entity_type/id</text></g>
+<g filter="url(#shadow)">
+    <rect x="1030" y="430" width="280" height="260" rx="8" ry="8" fill="#fff7ed" stroke="#c2410c" stroke-width="1.8"/><text class="node-title" x="1170" y="450" text-anchor="middle">Tablas Internas Flowable (ACT_*)</text><text class="node-sub" x="1170" y="466" text-anchor="middle">Gestionadas por Flowable 7.2.0</text><text class="node-sub" x="1170" y="480" text-anchor="middle">• ACT_RE_* (Definiciones / Deploy)</text><text class="node-sub" x="1170" y="494" text-anchor="middle">• ACT_RU_* (Instancias / Tareas)</text><text class="node-sub" x="1170" y="508" text-anchor="middle">• ACT_HI_* (Historial / Variables)</text><text class="node-sub" x="1170" y="522" text-anchor="middle">• ACT_GE_* (Recursos XML / Bin)</text></g>
+<path class="edge" d="M 280 185 L 380 185" marker-end="url(#arrow)"/><rect x="288" y="166" width="70" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="292" y="177">Bearer JWT</text>
+<path class="edge" d="M 280 315 L 330 315 L 330 205 L 380 205" marker-end="url(#arrow)"/><rect x="281" y="296" width="88.60000000000001" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="285" y="307">JWT / API Key</text>
+<path class="edge" d="M 280 532 L 335 532 L 335 215 L 380 215" marker-end="url(#arrow)"/><rect x="280" y="513" width="70" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="284" y="524">JWKS RS256</text>
+<path class="edge" d="M 655 222 L 655 248" marker-end="url(#arrow)"/>
+<path class="edge" d="M 550 328 L 550 355" marker-end="url(#arrow)"/>
+<path class="edge" d="M 550 470 L 550 500" marker-end="url(#arrow)"/>
+<path class="edge" d="M 835 500 L 835 470" marker-end="url(#arrow)"/><rect x="838" y="479" width="57.6" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="842" y="490">delegate</text>
+<path class="edge" d="M 720 445 L 732 445 L 732 486 L 975 486 L 975 270 L 1030 270" marker-end="url(#arrow)"/><rect x="976" y="251" width="28" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="980" y="262">JPA</text>
+<path class="edge" d="M 930 580 L 1030 580" marker-end="url(#arrow)"/><rect x="954" y="561" width="32.8" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="958" y="572">JDBC</text>
+</svg>

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="760" viewBox="0 0 1320 760">
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .title { font-family: 'Segoe UI', Arial, sans-serif; font-size: 22px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; fill: #475569; }
+      .group-box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; rx: 10; ry: 10; }
+      .group-hdr { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 700; fill: #1e293b; }
+      .node-title { font-family: 'Segoe UI', Arial, sans-serif; font-size: 12.5px; font-weight: 700; fill: #0f172a; }
+      .node-sub { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10.5px; fill: #334155; }
+      .node-id { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #475569; }
+      .edge-label { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10.5px; font-weight: 600; fill: #1e293b; }
+      .edge-cond { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #334155; }
+      .edge { fill: none; stroke: #475569; stroke-width: 1.8; }
+      .edge-yes { fill: none; stroke: #15803d; stroke-width: 2; }
+      .edge-no { fill: none; stroke: #b91c1c; stroke-width: 1.8; stroke-dasharray: 6,4; }
+      .edge-ret { fill: none; stroke: #c2410c; stroke-width: 1.8; stroke-dasharray: 5,4; }
+      .badge { font-family: Consolas, 'Courier New', monospace; font-size: 10px; font-weight: 700; fill: #ffffff; }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-yes" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
+    </marker>
+    <marker id="arrow-no" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b91c1c"/>
+    </marker>
+    <marker id="arrow-ret" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#c2410c"/>
+    </marker>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1320" height="760"/>
+  <text class="title" x="32" y="40">Ciclo de Integración API REST — /api/v1/workflows</text>
+  <text class="subtitle" x="32" y="62">Flujo completo: Inicio idempotente, consulta de bandeja, claim, complete (APPROVE/REJECT/RETURN), historial y diagrama</text>
+<g filter="url(#shadow)">
+    <rect x="25" y="90" width="230" height="56" rx="8" ry="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/><text class="node-title" x="140" y="110" text-anchor="middle">Consumidor / Solicitante</text><text class="node-sub" x="140" y="126" text-anchor="middle">Bearer JWT (Solicitante)</text></g>
+<line x1="140" y1="146" x2="140" y2="725" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6,4"/><g filter="url(#shadow)">
+    <rect x="355" y="90" width="230" height="56" rx="8" ry="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/><text class="node-title" x="470" y="110" text-anchor="middle">Aprobador (Portal / UI)</text><text class="node-sub" x="470" y="126" text-anchor="middle">Bearer JWT (Rol IAM)</text></g>
+<line x1="470" y1="146" x2="470" y2="725" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6,4"/><g filter="url(#shadow)">
+    <rect x="705" y="90" width="230" height="56" rx="8" ry="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/><text class="node-title" x="820" y="110" text-anchor="middle">ms-workflow API (:8085)</text><text class="node-sub" x="820" y="126" text-anchor="middle">WorkflowController + Security</text></g>
+<line x1="820" y1="146" x2="820" y2="725" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6,4"/><g filter="url(#shadow)">
+    <rect x="1035" y="90" width="230" height="56" rx="8" ry="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/><text class="node-title" x="1150" y="110" text-anchor="middle">Flowable 7.2 + MySQL</text><text class="node-sub" x="1150" y="126" text-anchor="middle">ACT_* + workflow_*</text></g>
+<line x1="1150" y1="146" x2="1150" y2="725" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6,4"/><path class="edge" d="M 140 185 L 820 185" marker-end="url(#arrow)"/><rect x="148" y="169" width="394.29999999999995" height="15" rx="3" fill="#f8fafc" fill-opacity="0.95"/><text class="edge-cond" x="152" y="180">1. POST /api/v1/workflows/instances (idempotencyKey, variables)</text><path class="edge" d="M 820 220 L 1150 220" marker-end="url(#arrow)"/><rect x="828" y="204" width="351.59999999999997" height="15" rx="3" fill="#f8fafc" fill-opacity="0.95"/><text class="edge-cond" x="832" y="215">Valida workflow_app_registry + startProcessInstanceByKey</text><path class="edge-yes" d="M 820 255 L 140 255" marker-end="url(#arrow-yes)"/><rect x="148" y="239" width="406.5" height="15" rx="3" fill="#f8fafc" fill-opacity="0.95"/><text class="edge-cond" x="152" y="250">201 Created: WorkflowInstanceDTO (processInstanceId, activeTasks)</text><path class="edge" d="M 470 310 L 820 310" marker-end="url(#arrow)"/><rect x="478" y="294" width="485.79999999999995" height="15" rx="3" fill="#f8fafc" fill-opacity="0.95"/><text class="edge-cond" x="482" y="305">2. GET /api/v1/workflows/tasks/my-tasks?applicationCode=...&amp;costCenterCode=...</text><path class="edge-yes" d="M 820 345 L 470 345" marker-end="url(#arrow-yes)"/><rect x="478" y="329" width="394.29999999999995" height="15" rx="3" fill="#f8fafc" fill-opacity="0.95"/><text class="edge-cond" x="482" y="340">200 OK: List&lt;WorkflowTaskDTO&gt; filtrada por candidateGroups y CC</text><path class="edge" d="M 470 400 L 820 400" marker-end="url(#arrow)"/><rect x="478" y="384" width="467.5" height="15" rx="3" fill="#f8fafc" fill-opacity="0.95"/><text class="edge-cond" x="482" y="395">3. POST /api/v1/workflows/tasks/{id}/claim (opcional en bandeja compartida)</text><path class="edge-yes" d="M 820 435 L 470 435" marker-end="url(#arrow-yes)"/><rect x="478" y="419" width="424.79999999999995" height="15" rx="3" fill="#f8fafc" fill-opacity="0.95"/><text class="edge-cond" x="482" y="430">200 OK: WorkflowTaskDTO (assignee = aprobador) | 409 si ya reclamada</text><path class="edge" d="M 470 495 L 820 495" marker-end="url(#arrow)"/><rect x="478" y="479" width="571.1999999999999" height="15" rx="3" fill="#f8fafc" fill-opacity="0.95"/><text class="edge-cond" x="482" y="490">4. POST /api/v1/workflows/tasks/{id}/complete { action: APPROVE | REJECT | RETURN, comment }</text><path class="edge" d="M 820 530 L 1150 530" marker-end="url(#arrow)"/><rect x="828" y="514" width="534.6" height="15" rx="3" fill="#f8fafc" fill-opacity="0.95"/><text class="edge-cond" x="832" y="525">Valida SoD + idempotencyKey + guarda workflow_task_action_log + taskService.complete()</text><path class="edge-yes" d="M 820 565 L 470 565" marker-end="url(#arrow-yes)"/><rect x="478" y="549" width="455.29999999999995" height="15" rx="3" fill="#f8fafc" fill-opacity="0.95"/><text class="edge-cond" x="482" y="560">200 OK: WorkflowInstanceDTO (siguiente tarea o COMPLETED) | 409 duplicado</text><path class="edge" d="M 140 630 L 820 630" marker-end="url(#arrow)"/><rect x="148" y="614" width="467.5" height="15" rx="3" fill="#f8fafc" fill-opacity="0.95"/><text class="edge-cond" x="152" y="625">5. GET /api/v1/workflows/instances/{id}/history  &amp;  /diagram (PNG)  &amp;  /xml</text><path class="edge-yes" d="M 820 675 L 140 675" marker-end="url(#arrow-yes)"/><rect x="148" y="659" width="534.6" height="15" rx="3" fill="#f8fafc" fill-opacity="0.95"/><text class="edge-cond" x="152" y="670">200 OK: Trazabilidad completa (ACT_HI_ACTINST + workflow_task_action_log) e imagen PNG</text></svg>

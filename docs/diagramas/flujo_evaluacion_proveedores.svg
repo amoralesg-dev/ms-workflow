@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1760" height="1120" viewBox="0 0 1760 1120">
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .title { font-family: 'Segoe UI', Arial, sans-serif; font-size: 22px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; fill: #475569; }
+      .group-box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; rx: 10; ry: 10; }
+      .group-hdr { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 700; fill: #1e293b; }
+      .node-title { font-family: 'Segoe UI', Arial, sans-serif; font-size: 12.5px; font-weight: 700; fill: #0f172a; }
+      .node-sub { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10.5px; fill: #334155; }
+      .node-id { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #475569; }
+      .edge-label { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10.5px; font-weight: 600; fill: #1e293b; }
+      .edge-cond { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #334155; }
+      .edge { fill: none; stroke: #475569; stroke-width: 1.8; }
+      .edge-yes { fill: none; stroke: #15803d; stroke-width: 2; }
+      .edge-no { fill: none; stroke: #b91c1c; stroke-width: 1.8; stroke-dasharray: 6,4; }
+      .edge-ret { fill: none; stroke: #c2410c; stroke-width: 1.8; stroke-dasharray: 5,4; }
+      .badge { font-family: Consolas, 'Courier New', monospace; font-size: 10px; font-weight: 700; fill: #ffffff; }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-yes" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
+    </marker>
+    <marker id="arrow-no" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b91c1c"/>
+    </marker>
+    <marker id="arrow-ret" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#c2410c"/>
+    </marker>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1760" height="1120"/>
+  <text class="title" x="32" y="40">Proceso BPMN Real: EVALUACION_PROVEEDORES (EVALUACION_PROVEEDORES.bpmn20.xml)</text>
+  <text class="subtitle" x="32" y="62">Representación fiel del XML ejecutable en Flowable 7.2.0 — Incluye Ruta A (Contrato), Ruta B (Cotizaciones), compuertas, condiciones y retornos</text>
+<g transform="translate(32, 76)">
+    <rect x="0" y="0" width="16" height="12" rx="3" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/><text class="node-sub" x="22" y="10">UserTask (Solicitante)</text>
+    <rect x="165" y="0" width="16" height="12" rx="3" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text class="node-sub" x="187" y="10">UserTask (Autorización)</text>
+    <rect x="345" y="0" width="16" height="12" rx="3" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/><text class="node-sub" x="367" y="10">ServiceTask (workflowAutoStepDelegate)</text>
+    <polygon points="620,6 628,0 636,6 628,12" fill="#fefce8" stroke="#ca8a04" stroke-width="1.5"/><text class="node-sub" x="642" y="10">ExclusiveGateway</text>
+    <line x1="765" y1="6" x2="795" y2="6" class="edge-yes"/><text class="node-sub" x="802" y="10">Ruta Aprobada / Yes</text>
+    <line x1="940" y1="6" x2="970" y2="6" class="edge-no"/><text class="node-sub" x="977" y="10">Rechazo / Retorno / No</text>
+  </g><g filter="url(#shadow)">
+    <circle cx="75" cy="160" r="18" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+    <text class="node-title" x="75" y="194" text-anchor="middle">Inicio</text>
+    <text class="node-id" x="75" y="207" text-anchor="middle">start_evaluacion_proveedores</text>
+  </g>
+<g filter="url(#shadow)">
+    <rect x="160" y="125" width="185" height="70" rx="8" ry="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/><text class="node-title" x="252.5" y="145" text-anchor="middle">Identifica Necesidad</text><text class="node-sub" x="252.5" y="161" text-anchor="middle">POLIZA_EV_REQUISICION_CREAR</text><text class="node-id" x="252.5" y="187" text-anchor="middle">ut_identifica_necesidad</text></g>
+<g filter="url(#shadow)">
+    <rect x="385" y="125" width="175" height="70" rx="8" ry="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/><text class="node-title" x="472.5" y="145" text-anchor="middle">Define Alcance</text><text class="node-sub" x="472.5" y="161" text-anchor="middle">POLIZA_EV_REQUISICION_CREAR</text><text class="node-id" x="472.5" y="187" text-anchor="middle">ut_define_alcance</text></g>
+<g filter="url(#shadow)">
+    <rect x="600" y="125" width="175" height="70" rx="8" ry="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/><text class="node-title" x="687.5" y="145" text-anchor="middle">Crea Requisición</text><text class="node-sub" x="687.5" y="161" text-anchor="middle">POLIZA_EV_REQUISICION_CREAR</text><text class="node-id" x="687.5" y="187" text-anchor="middle">ut_crea_requisicion</text></g>
+<g filter="url(#shadow)">
+    <rect x="815" y="125" width="220" height="70" rx="8" ry="8" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.8"/><text class="node-title" x="925" y="145" text-anchor="middle">Crea Registro en CC</text><text class="node-sub" x="925" y="161" text-anchor="middle">ServiceTask (AutoStep)</text><text class="node-id" x="925" y="187" text-anchor="middle">st_crea_registro_cc</text></g>
+<g filter="url(#shadow)">
+    <polygon points="1125,136 1149,160 1125,184 1101,160" fill="#fefce8" stroke="#ca8a04" stroke-width="2"/>
+    <text x="1125" y="166" text-anchor="middle" font-family="Segoe UI, Arial" font-size="18" font-weight="700" fill="#a16207">×</text>
+    <text class="node-title" x="1125" y="199" text-anchor="middle">¿Existe Contrato?</text>
+    <text class="node-id" x="1125" y="212" text-anchor="middle">gw_existe_contrato</text>
+  </g>
+<path class="edge" d="M 93 160 L 160 160" marker-end="url(#arrow)"/>
+<path class="edge" d="M 345 160 L 385 160" marker-end="url(#arrow)"/>
+<path class="edge" d="M 560 160 L 600 160" marker-end="url(#arrow)"/>
+<path class="edge" d="M 775 160 L 815 160" marker-end="url(#arrow)"/>
+<path class="edge" d="M 1035 160 L 1101 160" marker-end="url(#arrow)"/>
+<rect class="group-box" x="30" y="255" width="1700" height="275"/>
+  <text class="group-hdr" x="48" y="280">RUTA A — Existe Contrato (existeContrato == true)</text><g filter="url(#shadow)">
+    <rect x="55" y="310" width="185" height="70" rx="8" ry="8" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.8"/><text class="node-title" x="147.5" y="330" text-anchor="middle">Extrae Info Contrato</text><text class="node-sub" x="147.5" y="346" text-anchor="middle">ServiceTask (AutoStep)</text><text class="node-id" x="147.5" y="372" text-anchor="middle">st_extrae_info_contrato</text></g>
+<g filter="url(#shadow)">
+    <rect x="275" y="310" width="195" height="70" rx="8" ry="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/><text class="node-title" x="372.5" y="330" text-anchor="middle">Selecciona Partida PPTO</text><text class="node-sub" x="372.5" y="346" text-anchor="middle">Solicitante</text><text class="node-id" x="372.5" y="372" text-anchor="middle">ut_selecciona_partida_ppto_contrato</text></g>
+<g filter="url(#shadow)">
+    <rect x="505" y="310" width="200" height="70" rx="8" ry="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/><text class="node-title" x="605" y="330" text-anchor="middle">Selecciona o Crea PPTO</text><text class="node-sub" x="605" y="346" text-anchor="middle">Solicitante</text><text class="node-id" x="605" y="372" text-anchor="middle">ut_selecciona_crea_partida_ppto</text></g>
+<g filter="url(#shadow)">
+    <polygon points="770,323 792,345 770,367 748,345" fill="#fefce8" stroke="#ca8a04" stroke-width="2"/>
+    <text x="770" y="351" text-anchor="middle" font-family="Segoe UI, Arial" font-size="18" font-weight="700" fill="#a16207">×</text>
+    <text class="node-title" x="770" y="382" text-anchor="middle">¿Excede PPTO?</text>
+    <text class="node-id" x="770" y="395" text-anchor="middle">gw_excede_ppto_contrato</text>
+  </g>
+<g filter="url(#shadow)">
+    <rect x="865" y="290" width="200" height="66" rx="8" ry="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/><text class="node-title" x="965" y="310" text-anchor="middle">Autorización Especial</text><text class="node-sub" x="965" y="326" text-anchor="middle">POLIZA_EV_AUT_ESPECIAL</text><text class="node-id" x="965" y="348" text-anchor="middle">ut_autorizacion_especial_contrato</text></g>
+<g filter="url(#shadow)">
+    <polygon points="1115,303 1135,323 1115,343 1095,323" fill="#fefce8" stroke="#ca8a04" stroke-width="2"/>
+    <text x="1115" y="329" text-anchor="middle" font-family="Segoe UI, Arial" font-size="18" font-weight="700" fill="#a16207">×</text>
+    <text class="node-title" x="1115" y="358" text-anchor="middle">¿Aprob. Esp?</text>
+    <text class="node-id" x="1115" y="371" text-anchor="middle">gw_aprobado_especial_contrato</text>
+  </g>
+<g filter="url(#shadow)">
+    <rect x="865" y="420" width="200" height="66" rx="8" ry="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/><text class="node-title" x="965" y="440" text-anchor="middle">Autorización Jefe CC</text><text class="node-sub" x="965" y="456" text-anchor="middle">POLIZA_EV_AUT_JEFE_CC</text><text class="node-id" x="965" y="478" text-anchor="middle">ut_autorizacion_jefe_cc_contrato</text></g>
+<g filter="url(#shadow)">
+    <polygon points="1125,433 1145,453 1125,473 1105,453" fill="#fefce8" stroke="#ca8a04" stroke-width="2"/>
+    <text x="1125" y="459" text-anchor="middle" font-family="Segoe UI, Arial" font-size="18" font-weight="700" fill="#a16207">×</text>
+    <text class="node-title" x="1125" y="488" text-anchor="middle">¿Jefe CC?</text>
+    <text class="node-id" x="1125" y="501" text-anchor="middle">gw_decision_jefe_cc_contrato</text>
+  </g>
+<g filter="url(#shadow)">
+    <rect x="1215" y="420" width="215" height="66" rx="8" ry="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/><text class="node-title" x="1322.5" y="440" text-anchor="middle">Autorización Contraloría</text><text class="node-sub" x="1322.5" y="456" text-anchor="middle">POLIZA_EV_AUT_CONTRALORIA</text><text class="node-id" x="1322.5" y="478" text-anchor="middle">ut_autorizacion_contraloria_contrato</text></g>
+<g filter="url(#shadow)">
+    <polygon points="1495,433 1515,453 1495,473 1475,453" fill="#fefce8" stroke="#ca8a04" stroke-width="2"/>
+    <text x="1495" y="459" text-anchor="middle" font-family="Segoe UI, Arial" font-size="18" font-weight="700" fill="#a16207">×</text>
+    <text class="node-title" x="1495" y="488" text-anchor="middle">¿Contraloría?</text>
+    <text class="node-id" x="1495" y="501" text-anchor="middle">gw_decision_contraloria_contrato</text>
+  </g>
+<g filter="url(#shadow)">
+    <circle cx="1640" cy="453" r="18" fill="#fee2e2" stroke="#dc2626" stroke-width="3.5"/>
+    <text class="node-title" x="1640" y="487" text-anchor="middle">Fin Contrato</text>
+    <text class="node-id" x="1640" y="500" text-anchor="middle">end_proceso_contrato</text>
+  </g>
+<path class="edge-yes" d="M 1125 184 L 1125 232 L 147 232 L 147 310" marker-end="url(#arrow-yes)"/><rect x="546" y="215" width="144.4" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="550" y="226">existeContrato == true</text>
+<path class="edge" d="M 240 345 L 275 345" marker-end="url(#arrow)"/>
+<path class="edge" d="M 470 345 L 505 345" marker-end="url(#arrow)"/>
+<path class="edge" d="M 705 345 L 748 345" marker-end="url(#arrow)"/>
+<path class="edge-yes" d="M 792 345 L 820 345 L 820 323 L 865 323" marker-end="url(#arrow-yes)"/><rect x="778" y="304" width="119.60000000000001" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="782" y="315">excedePpto == true</text>
+<path class="edge" d="M 770 367 L 770 453 L 865 453" marker-end="url(#arrow)"/><rect x="771" y="434" width="125.8" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="775" y="445">excedePpto == false</text>
+<path class="edge" d="M 1065 323 L 1095 323" marker-end="url(#arrow)"/>
+<path class="edge-yes" d="M 1115 343 L 1115 395 L 965 395 L 965 420" marker-end="url(#arrow-yes)"/><rect x="966" y="378" width="206.4" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="970" y="389">aprobadoEspecialContrato == true</text>
+<path class="edge-no" d="M 1135 323 L 1185 323 L 1185 245 L 252 245 L 252 195" marker-end="url(#arrow-no)"/><rect x="1186" y="284" width="380" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="1190" y="295">aprobadoEspecialContrato == false -&gt; ut_identifica_necesidad</text>
+<path class="edge" d="M 1065 453 L 1105 453" marker-end="url(#arrow)"/>
+<path class="edge-yes" d="M 1145 453 L 1215 453" marker-end="url(#arrow-yes)"/><rect x="1161" y="434" width="28" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="1165" y="445">Yes</text>
+<path class="edge-no" d="M 1125 473 L 1125 512 L 605 512 L 605 380" marker-end="url(#arrow-no)"/><rect x="656" y="495" width="417.2" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="660" y="506">aprobadoJefeCcContrato == false -&gt; ut_selecciona_crea_partida_ppto</text>
+<path class="edge" d="M 1430 453 L 1475 453" marker-end="url(#arrow)"/>
+<path class="edge-yes" d="M 1515 453 L 1622 453" marker-end="url(#arrow-yes)"/><rect x="1546" y="434" width="28" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="1550" y="445">Yes</text>
+<path class="edge-no" d="M 1495 473 L 1495 518 L 965 518 L 965 486" marker-end="url(#arrow-no)"/><rect x="1186" y="503" width="299.40000000000003" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="1190" y="514">aprobadoContraloriaContrato == false -&gt; Jefe CC</text>
+<rect class="group-box" x="30" y="560" width="1700" height="530"/>
+  <text class="group-hdr" x="48" y="585">RUTA B — Sin Contrato / Flujo de Cotizaciones (existeContrato == false)</text><g filter="url(#shadow)">
+    <rect x="55" y="615" width="190" height="66" rx="8" ry="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/><text class="node-title" x="150" y="635" text-anchor="middle">Identifica Proveedores</text><text class="node-sub" x="150" y="651" text-anchor="middle">Solicitante</text><text class="node-id" x="150" y="673" text-anchor="middle">ut_identifica_proveedores</text></g>
+<g filter="url(#shadow)">
+    <rect x="280" y="615" width="175" height="66" rx="8" ry="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/><text class="node-title" x="367.5" y="635" text-anchor="middle">Solicita Cotizaciones</text><text class="node-sub" x="367.5" y="651" text-anchor="middle">Solicitante</text><text class="node-id" x="367.5" y="673" text-anchor="middle">ut_solicita_cotizaciones</text></g>
+<g filter="url(#shadow)">
+    <rect x="490" y="615" width="175" height="66" rx="8" ry="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/><text class="node-title" x="577.5" y="635" text-anchor="middle">Carga Cotizaciones</text><text class="node-sub" x="577.5" y="651" text-anchor="middle">Solicitante</text><text class="node-id" x="577.5" y="673" text-anchor="middle">ut_carga_cotizaciones</text></g>
+<g filter="url(#shadow)">
+    <polygon points="730,626 752,648 730,670 708,648" fill="#fefce8" stroke="#ca8a04" stroke-width="2"/>
+    <text x="730" y="654" text-anchor="middle" font-family="Segoe UI, Arial" font-size="18" font-weight="700" fill="#a16207">×</text>
+    <text class="node-title" x="730" y="685" text-anchor="middle">¿3 Cotizaciones?</text>
+    <text class="node-id" x="730" y="698" text-anchor="middle">gw_existen_3_cotizaciones</text>
+  </g>
+<g filter="url(#shadow)">
+    <rect x="835" y="695" width="200" height="64" rx="8" ry="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/><text class="node-title" x="935" y="715" text-anchor="middle">Justificación Excepción</text><text class="node-sub" x="935" y="731" text-anchor="middle">Solicitante (&lt; 3 cot.)</text><text class="node-id" x="935" y="751" text-anchor="middle">ut_genera_justificacion_excepcion</text></g>
+<g filter="url(#shadow)">
+    <rect x="1080" y="615" width="205" height="66" rx="8" ry="8" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.8"/><text class="node-title" x="1182.5" y="635" text-anchor="middle">Extrae Info Cotización</text><text class="node-sub" x="1182.5" y="651" text-anchor="middle">ServiceTask (AutoStep / IA)</text><text class="node-id" x="1182.5" y="673" text-anchor="middle">st_extrae_info_cotizacion</text></g>
+<g filter="url(#shadow)">
+    <rect x="1320" y="615" width="195" height="66" rx="8" ry="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/><text class="node-title" x="1417.5" y="635" text-anchor="middle">Completa Datos Técnicos</text><text class="node-sub" x="1417.5" y="651" text-anchor="middle">Solicitante</text><text class="node-id" x="1417.5" y="673" text-anchor="middle">ut_completa_datos_evaluacion</text></g>
+<g filter="url(#shadow)">
+    <rect x="1540" y="615" width="170" height="66" rx="8" ry="8" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.8"/><text class="node-title" x="1625" y="635" text-anchor="middle">Matriz Comparativa</text><text class="node-sub" x="1625" y="651" text-anchor="middle">ServiceTask (AutoStep)</text><text class="node-id" x="1625" y="673" text-anchor="middle">st_genera_matriz_comparativa</text></g>
+<g filter="url(#shadow)">
+    <rect x="55" y="815" width="210" height="66" rx="8" ry="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/><text class="node-title" x="160" y="835" text-anchor="middle">Selecciona Partida PPTO</text><text class="node-sub" x="160" y="851" text-anchor="middle">Solicitante (Cotizaciones)</text><text class="node-id" x="160" y="873" text-anchor="middle">ut_selecciona_partida_ppto_cotizacion</text></g>
+<g filter="url(#shadow)">
+    <polygon points="330,826 352,848 330,870 308,848" fill="#fefce8" stroke="#ca8a04" stroke-width="2"/>
+    <text x="330" y="854" text-anchor="middle" font-family="Segoe UI, Arial" font-size="18" font-weight="700" fill="#a16207">×</text>
+    <text class="node-title" x="330" y="885" text-anchor="middle">¿Excede/No PPTO?</text>
+    <text class="node-id" x="330" y="898" text-anchor="middle">gw_excede_no_existe_ppto</text>
+  </g>
+<g filter="url(#shadow)">
+    <rect x="430" y="780" width="205" height="64" rx="8" ry="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/><text class="node-title" x="532.5" y="800" text-anchor="middle">Autorización Especial</text><text class="node-sub" x="532.5" y="816" text-anchor="middle">POLIZA_EV_AUT_ESPECIAL</text><text class="node-id" x="532.5" y="836" text-anchor="middle">ut_autorizacion_especial_cotizacion</text></g>
+<g filter="url(#shadow)">
+    <polygon points="695,792 715,812 695,832 675,812" fill="#fefce8" stroke="#ca8a04" stroke-width="2"/>
+    <text x="695" y="818" text-anchor="middle" font-family="Segoe UI, Arial" font-size="18" font-weight="700" fill="#a16207">×</text>
+    <text class="node-title" x="695" y="847" text-anchor="middle">¿Aprob. Esp?</text>
+    <text class="node-id" x="695" y="860" text-anchor="middle">gw_aprobado_especial_cotizacion</text>
+  </g>
+<g filter="url(#shadow)">
+    <rect x="430" y="910" width="195" height="66" rx="8" ry="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/><text class="node-title" x="527.5" y="930" text-anchor="middle">Autorización Jefe CC</text><text class="node-sub" x="527.5" y="946" text-anchor="middle">POLIZA_EV_AUT_JEFE_CC</text><text class="node-id" x="527.5" y="968" text-anchor="middle">ut_autorizacion_jefe_cc_cotizacion</text></g>
+<g filter="url(#shadow)">
+    <polygon points="680,923 700,943 680,963 660,943" fill="#fefce8" stroke="#ca8a04" stroke-width="2"/>
+    <text x="680" y="949" text-anchor="middle" font-family="Segoe UI, Arial" font-size="18" font-weight="700" fill="#a16207">×</text>
+    <text class="node-title" x="680" y="978" text-anchor="middle">¿Jefe CC?</text>
+    <text class="node-id" x="680" y="991" text-anchor="middle">gw_decision_jefe_cc_cotizacion</text>
+  </g>
+<g filter="url(#shadow)">
+    <rect x="755" y="910" width="205" height="66" rx="8" ry="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/><text class="node-title" x="857.5" y="930" text-anchor="middle">Autorización Contraloría</text><text class="node-sub" x="857.5" y="946" text-anchor="middle">POLIZA_EV_AUT_CONTRALORIA</text><text class="node-id" x="857.5" y="968" text-anchor="middle">ut_autorizacion_contraloria_cotizacion</text></g>
+<g filter="url(#shadow)">
+    <polygon points="1015,923 1035,943 1015,963 995,943" fill="#fefce8" stroke="#ca8a04" stroke-width="2"/>
+    <text x="1015" y="949" text-anchor="middle" font-family="Segoe UI, Arial" font-size="18" font-weight="700" fill="#a16207">×</text>
+    <text class="node-title" x="1015" y="978" text-anchor="middle">¿Contraloría?</text>
+    <text class="node-id" x="1015" y="991" text-anchor="middle">gw_decision_contraloria_cotizacion</text>
+  </g>
+<g filter="url(#shadow)">
+    <rect x="1090" y="910" width="195" height="66" rx="8" ry="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/><text class="node-title" x="1187.5" y="930" text-anchor="middle">Autorización Dirección</text><text class="node-sub" x="1187.5" y="946" text-anchor="middle">POLIZA_EV_AUT_DIRECCION</text><text class="node-id" x="1187.5" y="968" text-anchor="middle">ut_autorizacion_direccion_cotizacion</text></g>
+<g filter="url(#shadow)">
+    <polygon points="1345,921 1367,943 1345,965 1323,943" fill="#fefce8" stroke="#ca8a04" stroke-width="2"/>
+    <text x="1345" y="949" text-anchor="middle" font-family="Segoe UI, Arial" font-size="18" font-weight="700" fill="#a16207">×</text>
+    <text class="node-title" x="1345" y="980" text-anchor="middle">¿Aprob. Cadena?</text>
+    <text class="node-id" x="1345" y="993" text-anchor="middle">gw_aprobado_cotizaciones</text>
+  </g>
+<g filter="url(#shadow)">
+    <rect x="1425" y="910" width="185" height="66" rx="8" ry="8" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.8"/><text class="node-title" x="1517.5" y="930" text-anchor="middle">Genera PDF Justificación</text><text class="node-sub" x="1517.5" y="946" text-anchor="middle">ServiceTask (AutoStep)</text><text class="node-id" x="1517.5" y="968" text-anchor="middle">st_genera_formato_justificacion_pdf</text></g>
+<g filter="url(#shadow)">
+    <circle cx="1665" cy="943" r="18" fill="#fee2e2" stroke="#dc2626" stroke-width="3.5"/>
+    <text class="node-title" x="1665" y="977" text-anchor="middle">Fin Evaluación</text>
+    <text class="node-id" x="1665" y="990" text-anchor="middle">end_evaluacion_proveedores</text>
+  </g>
+<path class="edge-no" d="M 1149 160 L 1742 160 L 1742 544 L 150 544 L 150 615" marker-end="url(#arrow-no)"/><rect x="1416" y="527" width="150.6" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="1420" y="538">existeContrato == false</text>
+<path class="edge" d="M 245 648 L 280 648" marker-end="url(#arrow)"/>
+<path class="edge" d="M 455 648 L 490 648" marker-end="url(#arrow)"/>
+<path class="edge" d="M 665 648 L 708 648" marker-end="url(#arrow)"/>
+<path class="edge-yes" d="M 752 648 L 1080 648" marker-end="url(#arrow-yes)"/><rect x="821" y="629" width="200.20000000000002" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="825" y="640">existenTresCotizaciones == true</text>
+<path class="edge-no" d="M 730 670 L 730 727 L 835 727" marker-end="url(#arrow-no)"/><rect x="736" y="709" width="57.6" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="740" y="720">== false</text>
+<path class="edge" d="M 1035 727 L 1182 727 L 1182 681" marker-end="url(#arrow)"/>
+<path class="edge" d="M 1285 648 L 1320 648" marker-end="url(#arrow)"/>
+<path class="edge" d="M 1515 648 L 1540 648" marker-end="url(#arrow)"/>
+<path class="edge" d="M 1625 681 L 1625 768 L 160 768 L 160 815" marker-end="url(#arrow)"/>
+<path class="edge" d="M 265 848 L 308 848" marker-end="url(#arrow)"/>
+<path class="edge-yes" d="M 352 848 L 385 848 L 385 812 L 430 812" marker-end="url(#arrow-yes)"/><rect x="254" y="781" width="175.4" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="258" y="792">excedeONoExistePpto == true</text>
+<path class="edge" d="M 330 870 L 330 943 L 430 943" marker-end="url(#arrow)"/><rect x="334" y="924" width="57.6" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="338" y="935">== false</text>
+<path class="edge" d="M 635 812 L 675 812" marker-end="url(#arrow)"/>
+<path class="edge-yes" d="M 695 832 L 695 882 L 527 882 L 527 910" marker-end="url(#arrow-yes)"/><rect x="531" y="865" width="218.8" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="535" y="876">aprobadoEspecialCotizacion == true</text>
+<path class="edge-no" d="M 715 812 L 775 812 L 775 780 L 18 780 L 18 160 L 160 160" marker-end="url(#arrow-no)"/><rect x="778" y="793" width="392.40000000000003" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="782" y="804">aprobadoEspecialCotizacion == false -&gt; ut_identifica_necesidad</text>
+<path class="edge" d="M 625 943 L 660 943" marker-end="url(#arrow)"/>
+<path class="edge-yes" d="M 700 943 L 755 943" marker-end="url(#arrow-yes)"/><rect x="711" y="924" width="28" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="715" y="935">Yes</text>
+<path class="edge-no" d="M 680 963 L 680 1030 L 1345 1030 L 1345 965" marker-end="url(#arrow-no)"/><rect x="736" y="1013" width="212.6" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="740" y="1024">aprobadoCadenaCotizacion == false</text>
+<path class="edge" d="M 960 943 L 995 943" marker-end="url(#arrow)"/>
+<path class="edge-yes" d="M 1035 943 L 1090 943" marker-end="url(#arrow-yes)"/><rect x="1046" y="924" width="28" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="1050" y="935">Yes</text>
+<path class="edge-no" d="M 1015 963 L 1015 1030" marker-end="url(#arrow-no)"/>
+<path class="edge" d="M 1285 943 L 1323 943" marker-end="url(#arrow)"/>
+<path class="edge-yes" d="M 1367 943 L 1425 943" marker-end="url(#arrow-yes)"/><rect x="1376" y="924" width="28" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="1380" y="935">Yes</text>
+<path class="edge-no" d="M 1345 965 L 1345 1062 L 160 1062 L 160 881" marker-end="url(#arrow-no)"/><rect x="476" y="1044" width="466.8" height="15" rx="3" fill="#f8fafc" fill-opacity="0.9"/><text class="edge-cond" x="480" y="1055">aprobadoCadenaCotizacion == false -&gt; ut_selecciona_partida_ppto_cotizacion</text>
+<path class="edge" d="M 1610 943 L 1647 943" marker-end="url(#arrow)"/>
+</svg>
