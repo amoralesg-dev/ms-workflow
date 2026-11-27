@@ -1,0 +1,79 @@
+name: CI CD MS-WORKFLOW
+
+on:
+  push:
+    branches:
+      - DEV
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Compilar y correr tests
+        run: mvn clean verify -Dspring.profiles.active=test -e
+
+      - name: Subir reportes de Surefire
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: target/surefire-reports
+          if-no-files-found: warn
+
+      - name: Subir JAR
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ms-workflow-jar
+          path: target/ms-workflow.jar
+          if-no-files-found: error
+
+  deploy-dev:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/DEV'
+    runs-on: [self-hosted, Windows, X64, backend, ms-workflow, dev]
+
+    steps:
+      - name: Descargar JAR generado
+        uses: actions/download-artifact@v4
+        with:
+          name: ms-workflow-jar
+          path: C:\deploy\ms-workflow
+
+      - name: Detener servicio DEV
+        shell: cmd
+        run: net stop ms-workflow-dev || exit /b 0
+
+      - name: Crear carpeta backup si no existe
+        shell: cmd
+        run: if not exist C:\apps\ms-workflow\backup mkdir C:\apps\ms-workflow\backup
+
+      - name: Respaldar JAR actual
+        shell: cmd
+        run: |
+          if exist C:\apps\ms-workflow\ms-workflow.jar (
+            copy C:\apps\ms-workflow\ms-workflow.jar C:\apps\ms-workflow\backup\ms-workflow-%GITHUB_RUN_NUMBER%.jar
+          )
+
+      - name: Copiar nuevo JAR
+        shell: cmd
+        run: copy C:\deploy\ms-workflow\ms-workflow.jar C:\apps\ms-workflow\ms-workflow.jar /Y
+
+      - name: Iniciar servicio DEV
+        shell: cmd
+        run: net start ms-workflow-dev

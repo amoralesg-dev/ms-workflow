@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: jdbc:mysql://${DB_HOST}:${DB_PORT:3306}/${DB_NAME:rassini_workflow_db}?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+
+logging:
+  level:
+    root: INFO
+    com.rassini.workflow: INFO
+
+cors:
+  allowed-origins: "http://10.15.1.25:8080,http://localhost:4200"

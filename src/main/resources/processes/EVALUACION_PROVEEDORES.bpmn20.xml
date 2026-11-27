@@ -1,0 +1,342 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:flowable="http://flowable.org/bpmn"
+             xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+             xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC"
+             xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI"
+             targetNamespace="http://www.rassini.com/bpmn/poliza">
+
+    <process id="EVALUACION_PROVEEDORES" name="Evaluación de Proveedores" isExecutable="true">
+
+        <!-- 1. INICIO -->
+        <startEvent id="start_evaluacion_proveedores" name="Inicio Evaluación de Proveedores"/>
+
+        <!-- 2. IDENTIFICA NECESIDAD (Carril Solicitante) -->
+        <userTask id="ut_identifica_necesidad"
+                  name="Identifica Necesidad"
+                  flowable:assignee="${requestedBy}"
+                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
+            <documentation>Carril Solicitante: Identificación de la necesidad operativa o técnica.</documentation>
+        </userTask>
+
+        <!-- 3. DEFINE ALCANCE (Carril Solicitante) -->
+        <userTask id="ut_define_alcance"
+                  name="Define Alcance"
+                  flowable:assignee="${requestedBy}"
+                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
+            <documentation>Carril Solicitante: Definición de especificaciones y alcance.</documentation>
+        </userTask>
+
+        <!-- 4. CREA REQUISICIÓN (Carril Solicitante - Conector A) -->
+        <userTask id="ut_crea_requisicion"
+                  name="Crea Requisición"
+                  flowable:assignee="${requestedBy}"
+                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
+            <documentation>Carril Solicitante: Formalización de la requisición y enlace a conector A.</documentation>
+        </userTask>
+
+        <!-- 5. CREA REGISTRO EN CC ASIGNADO A USUARIO (Carril Portal Proveedores) -->
+        <serviceTask id="st_crea_registro_cc"
+                     name="Crea Registro en CC asignado a Usuario"
+                     flowable:delegateExpression="${workflowAutoStepDelegate}">
+            <documentation>Carril Portal Proveedores: Asigna el registro al Centro de Costos del usuario.</documentation>
+        </serviceTask>
+
+        <!-- 6. COMPUERTA: ¿EXISTE CONTRATO? -->
+        <exclusiveGateway id="gw_existe_contrato" name="¿Existe Contrato?"/>
+
+        <!-- =========================================================================
+             RUTA A: EXISTE CONTRATO = YES
+             ========================================================================= -->
+
+        <!-- 7. EXTRAE INFORMACIÓN DE CONTRATO (Precio, Condiciones Comerciales, Días Crédito, Monto IVA) -->
+        <serviceTask id="st_extrae_info_contrato"
+                     name="Extrae información de Contrato"
+                     flowable:delegateExpression="${workflowAutoStepDelegate}">
+            <documentation>Carril Solicitante: Extracción automática (Precio, Condiciones Comerciales, Días Crédito, Monto IVA).</documentation>
+        </serviceTask>
+
+        <!-- 8. SELECCIONA PARTIDA DE PPTO (Ruta Contrato) -->
+        <userTask id="ut_selecciona_partida_ppto_contrato"
+                  name="Selecciona Partida de PPTO"
+                  flowable:assignee="${requestedBy}"
+                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
+            <documentation>Carril Solicitante: Selección inicial de partida presupuestal para contrato.</documentation>
+        </userTask>
+
+        <!-- 9. SELECCIONA O CREA PARTIDA DE PPTO (Ruta Contrato) -->
+        <userTask id="ut_selecciona_crea_partida_ppto"
+                  name="Selecciona o Crea Partida de PPTO"
+                  flowable:assignee="${requestedBy}"
+                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
+            <documentation>Carril Solicitante: Confirmación o creación de partida de presupuesto y validación de monto.</documentation>
+        </userTask>
+
+        <!-- 10. COMPUERTA: ¿EXCEDE PPTO? (Ruta Contrato) -->
+        <exclusiveGateway id="gw_excede_ppto_contrato" name="¿Excede PPTO?"/>
+
+        <!-- 11. AUTORIZACIÓN ESPECIAL (Ruta Contrato) -->
+        <userTask id="ut_autorizacion_especial_contrato"
+                  name="Autorización Especial (Contrato)"
+                  flowable:candidateGroups="POLIZA_EV_AUT_ESPECIAL">
+            <documentation>Carril Solicitante: Autorización especial cuando el contrato excede presupuesto.</documentation>
+        </userTask>
+
+        <!-- 12. COMPUERTA: ¿APROBADO? (Autorización Especial Ruta Contrato) -->
+        <exclusiveGateway id="gw_aprobado_especial_contrato" name="¿Aprobado Especial Contrato?"/>
+
+        <!-- 13. AUTORIZACIÓN JEFE CC (Ruta Contrato) -->
+        <userTask id="ut_autorizacion_jefe_cc_contrato"
+                  name="Autorización Jefe CC (Contrato)"
+                  flowable:candidateGroups="POLIZA_EV_AUT_JEFE_CC">
+            <documentation>Carril Solicitante: Autorización del Jefe de Centro de Costos.</documentation>
+        </userTask>
+
+        <exclusiveGateway id="gw_decision_jefe_cc_contrato" name="Decisión Jefe CC Contrato"/>
+
+        <!-- 14. AUTORIZACIÓN CONTRALORÍA (Ruta Contrato) -->
+        <userTask id="ut_autorizacion_contraloria_contrato"
+                  name="Autorización Contraloría (Contrato)"
+                  flowable:candidateGroups="POLIZA_EV_AUT_CONTRALORIA">
+            <documentation>Carril Solicitante: Autorización de Contraloría para contrato.</documentation>
+        </userTask>
+
+        <exclusiveGateway id="gw_decision_contraloria_contrato" name="Decisión Contraloría Contrato"/>
+
+        <!-- 15. FIN RUTA CONTRATO -->
+        <endEvent id="end_proceso_contrato" name="Fin Evaluación por Contrato"/>
+
+        <!-- =========================================================================
+             RUTA B: EXISTE CONTRATO = NO (FLUJO DE COTIZACIONES)
+             ========================================================================= -->
+
+        <!-- 16. IDENTIFICA PROVEEDORES POTENCIALES -->
+        <userTask id="ut_identifica_proveedores"
+                  name="Identifica Proveedores Potenciales"
+                  flowable:assignee="${requestedBy}"
+                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
+            <documentation>Carril Solicitante: Identificación de proveedores candidatos a cotizar.</documentation>
+        </userTask>
+
+        <!-- 17. SOLICITA COTIZACIONES -->
+        <userTask id="ut_solicita_cotizaciones"
+                  name="Solicita Cotizaciones"
+                  flowable:assignee="${requestedBy}"
+                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
+            <documentation>Carril Solicitante: Envío de solicitudes de cotización a proveedores potenciales.</documentation>
+        </userTask>
+
+        <!-- 18. CARGA COTIZACIONES -->
+        <userTask id="ut_carga_cotizaciones"
+                  name="Carga Cotizaciones"
+                  flowable:assignee="${requestedBy}"
+                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
+            <documentation>Carril Solicitante: Carga de archivos PDF de cotizaciones recibidas.</documentation>
+        </userTask>
+
+        <!-- 19. COMPUERTA: ¿EXISTEN 3 COTIZACIONES? -->
+        <exclusiveGateway id="gw_existen_3_cotizaciones" name="¿Existen 3 cotizaciones?"/>
+
+        <!-- 20. GENERA JUSTIFICACIÓN EXCEPCIÓN (< 3 cotizaciones) -->
+        <userTask id="ut_genera_justificacion_excepcion"
+                  name="Genera Justificación Excepción"
+                  flowable:assignee="${requestedBy}"
+                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
+            <documentation>Carril Portal Proveedores: Captura de justificación de excepción cuando existen menos de 3 cotizaciones.</documentation>
+        </userTask>
+
+        <!-- 21. EXTRAE INFORMACIÓN DE COTIZACIÓN (RFC, Precio, Tiempo de Entrega, Condiciones Comerciales, Días Crédito, Monto IVA, Cumplimiento Fiscal y Legal) -->
+        <serviceTask id="st_extrae_info_cotizacion"
+                     name="Extrae información de Cotización"
+                     flowable:delegateExpression="${workflowAutoStepDelegate}">
+            <documentation>Carril Portal Proveedores: Extracción mediante OpenAI de RFC, Precio, Tiempo de Entrega, Condiciones Comerciales, Días Crédito, Monto IVA y Cumplimiento Fiscal y Legal.</documentation>
+        </serviceTask>
+
+        <!-- 22. COMPLETA DATOS (Calidad Técnica, Capacidad Operativa, Experiencia, Garantía) -->
+        <userTask id="ut_completa_datos_evaluacion"
+                  name="Completa Datos (Evaluación Técnica)"
+                  flowable:assignee="${requestedBy}"
+                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
+            <documentation>Carril Solicitante: Evaluación de Calidad Técnica, Capacidad Operativa, Experiencia y Garantía.</documentation>
+        </userTask>
+
+        <!-- 23. GENERA MATRIZ COMPARATIVA -->
+        <serviceTask id="st_genera_matriz_comparativa"
+                     name="Genera Matriz Comparativa"
+                     flowable:delegateExpression="${workflowAutoStepDelegate}">
+            <documentation>Carril Portal Proveedores: Generación automática de la matriz comparativa económica y técnica.</documentation>
+        </serviceTask>
+
+        <!-- 24. SELECCIONA PARTIDA DE PPTO (Ruta Cotizaciones) -->
+        <userTask id="ut_selecciona_partida_ppto_cotizacion"
+                  name="Selecciona Partida de PPTO (Cotizaciones)"
+                  flowable:assignee="${requestedBy}"
+                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
+            <documentation>Carril Solicitante: Vinculación de partida presupuestal y validación de suficiencia.</documentation>
+        </userTask>
+
+        <!-- 25. COMPUERTA: ¿EXCEDE O NO EXISTE PPTO? -->
+        <exclusiveGateway id="gw_excede_no_existe_ppto" name="¿Excede o NO existe PPTO?"/>
+
+        <!-- 26. AUTORIZACIÓN ESPECIAL (Ruta Cotizaciones) -->
+        <userTask id="ut_autorizacion_especial_cotizacion"
+                  name="Autorización Especial (Cotizaciones)"
+                  flowable:candidateGroups="POLIZA_EV_AUT_ESPECIAL">
+            <documentation>Carril Portal Proveedores: Autorización especial cuando excede o no existe presupuesto.</documentation>
+        </userTask>
+
+        <!-- 27. COMPUERTA: ¿APROBADO? (Autorización Especial Ruta Cotizaciones) -->
+        <exclusiveGateway id="gw_aprobado_especial_cotizacion" name="¿Aprobado Especial Cotizaciones?"/>
+
+        <!-- 28. AUTORIZACIÓN JEFE CC (Ruta Cotizaciones) -->
+        <userTask id="ut_autorizacion_jefe_cc_cotizacion"
+                  name="Autorización Jefe CC"
+                  flowable:candidateGroups="POLIZA_EV_AUT_JEFE_CC">
+            <documentation>Carril Portal Proveedores: Autorización nivel 1 por Jefe de Centro de Costos.</documentation>
+        </userTask>
+
+        <exclusiveGateway id="gw_decision_jefe_cc_cotizacion" name="Decisión Jefe CC Cotización"/>
+
+        <!-- 29. AUTORIZACIÓN CONTRALORÍA (Ruta Cotizaciones) -->
+        <userTask id="ut_autorizacion_contraloria_cotizacion"
+                  name="Autorización Contraloría"
+                  flowable:candidateGroups="POLIZA_EV_AUT_CONTRALORIA">
+            <documentation>Carril Portal Proveedores: Autorización nivel 2 por Contraloría.</documentation>
+        </userTask>
+
+        <exclusiveGateway id="gw_decision_contraloria_cotizacion" name="Decisión Contraloría Cotización"/>
+
+        <!-- 30. AUTORIZACIÓN DIRECCIÓN (Ruta Cotizaciones) -->
+        <userTask id="ut_autorizacion_direccion_cotizacion"
+                  name="Autorización Dirección"
+                  flowable:candidateGroups="POLIZA_EV_AUT_DIRECCION">
+            <documentation>Carril Portal Proveedores: Autorización nivel 3 por Dirección.</documentation>
+        </userTask>
+
+        <!-- 31. COMPUERTA DE APROBACIÓN DE CADENA (Yes / No) -->
+        <exclusiveGateway id="gw_aprobado_cotizaciones" name="¿Aprobado Cadena Autorización?"/>
+
+        <!-- 32. GENERA FORMATO JUSTIFICACIÓN DE PROVEEDOR (PDF) -->
+        <serviceTask id="st_genera_formato_justificacion_pdf"
+                     name="Genera Formato Justificación de Proveedor"
+                     flowable:delegateExpression="${workflowAutoStepDelegate}">
+            <documentation>Carril Portal Proveedores: Genera el documento PDF de Justificación de Selección de Proveedor.</documentation>
+        </serviceTask>
+
+        <!-- 33. FIN EVALUACIÓN DE PROVEEDORES -->
+        <endEvent id="end_evaluacion_proveedores" name="Fin Evaluación de Proveedores"/>
+
+        <!-- =========================================================================
+             FLUJOS DE SECUENCIA (SEQUENCE FLOWS)
+             ========================================================================= -->
+        <sequenceFlow id="flow_start_to_necesidad" sourceRef="start_evaluacion_proveedores" targetRef="ut_identifica_necesidad"/>
+        <sequenceFlow id="flow_necesidad_to_alcance" sourceRef="ut_identifica_necesidad" targetRef="ut_define_alcance"/>
+        <sequenceFlow id="flow_alcance_to_requisicion" sourceRef="ut_define_alcance" targetRef="ut_crea_requisicion"/>
+        <sequenceFlow id="flow_requisicion_to_registro_cc" sourceRef="ut_crea_requisicion" targetRef="st_crea_registro_cc"/>
+        <sequenceFlow id="flow_registro_cc_to_gw_contrato" sourceRef="st_crea_registro_cc" targetRef="gw_existe_contrato"/>
+
+        <!-- Bifurcación ¿Existe Contrato? -->
+        <sequenceFlow id="flow_contrato_yes" name="Yes" sourceRef="gw_existe_contrato" targetRef="st_extrae_info_contrato">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${existeContrato == true}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_contrato_no" name="No" sourceRef="gw_existe_contrato" targetRef="ut_identifica_proveedores">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${existeContrato == false}]]></conditionExpression>
+        </sequenceFlow>
+
+        <!-- Secuencias Ruta A (Contrato) -->
+        <sequenceFlow id="flow_extrae_contrato_to_sel_ppto" sourceRef="st_extrae_info_contrato" targetRef="ut_selecciona_partida_ppto_contrato"/>
+        <sequenceFlow id="flow_sel_ppto_to_sel_crea_ppto" sourceRef="ut_selecciona_partida_ppto_contrato" targetRef="ut_selecciona_crea_partida_ppto"/>
+        <sequenceFlow id="flow_sel_crea_ppto_to_gw_excede" sourceRef="ut_selecciona_crea_partida_ppto" targetRef="gw_excede_ppto_contrato"/>
+
+        <sequenceFlow id="flow_excede_contrato_yes" name="Yes" sourceRef="gw_excede_ppto_contrato" targetRef="ut_autorizacion_especial_contrato">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${excedePpto == true}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_excede_contrato_no" name="No" sourceRef="gw_excede_ppto_contrato" targetRef="ut_autorizacion_jefe_cc_contrato">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${excedePpto == false}]]></conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="flow_aut_esp_contrato_to_gw" sourceRef="ut_autorizacion_especial_contrato" targetRef="gw_aprobado_especial_contrato"/>
+        <sequenceFlow id="flow_aprob_esp_contrato_yes" name="Yes" sourceRef="gw_aprobado_especial_contrato" targetRef="ut_autorizacion_jefe_cc_contrato">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoEspecialContrato == true}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_aprob_esp_contrato_no" name="No" sourceRef="gw_aprobado_especial_contrato" targetRef="ut_identifica_necesidad">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoEspecialContrato == false}]]></conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="flow_jefe_cc_contrato_to_gw" sourceRef="ut_autorizacion_jefe_cc_contrato" targetRef="gw_decision_jefe_cc_contrato"/>
+        <sequenceFlow id="flow_jefe_cc_contrato_yes" name="Yes" sourceRef="gw_decision_jefe_cc_contrato" targetRef="ut_autorizacion_contraloria_contrato">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoJefeCcContrato == true}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_jefe_cc_contrato_no" name="No" sourceRef="gw_decision_jefe_cc_contrato" targetRef="ut_selecciona_crea_partida_ppto">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoJefeCcContrato == false}]]></conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="flow_contraloria_contrato_to_gw" sourceRef="ut_autorizacion_contraloria_contrato" targetRef="gw_decision_contraloria_contrato"/>
+        <sequenceFlow id="flow_contraloria_contrato_yes" name="Yes" sourceRef="gw_decision_contraloria_contrato" targetRef="end_proceso_contrato">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoContraloriaContrato == true}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_contraloria_contrato_no" name="No" sourceRef="gw_decision_contraloria_contrato" targetRef="ut_autorizacion_jefe_cc_contrato">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoContraloriaContrato == false}]]></conditionExpression>
+        </sequenceFlow>
+
+        <!-- Secuencias Ruta B (Cotizaciones) -->
+        <sequenceFlow id="flow_ident_prov_to_solicita" sourceRef="ut_identifica_proveedores" targetRef="ut_solicita_cotizaciones"/>
+        <sequenceFlow id="flow_solicita_to_carga" sourceRef="ut_solicita_cotizaciones" targetRef="ut_carga_cotizaciones"/>
+        <sequenceFlow id="flow_carga_to_gw_3_cot" sourceRef="ut_carga_cotizaciones" targetRef="gw_existen_3_cotizaciones"/>
+
+        <sequenceFlow id="flow_3_cot_yes" name="Yes" sourceRef="gw_existen_3_cotizaciones" targetRef="st_extrae_info_cotizacion">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${existenTresCotizaciones == true}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_3_cot_no" name="No" sourceRef="gw_existen_3_cotizaciones" targetRef="ut_genera_justificacion_excepcion">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${existenTresCotizaciones == false}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_excepcion_to_extrae_cot" sourceRef="ut_genera_justificacion_excepcion" targetRef="st_extrae_info_cotizacion"/>
+
+        <sequenceFlow id="flow_extrae_cot_to_completa_datos" sourceRef="st_extrae_info_cotizacion" targetRef="ut_completa_datos_evaluacion"/>
+        <sequenceFlow id="flow_completa_datos_to_matriz" sourceRef="ut_completa_datos_evaluacion" targetRef="st_genera_matriz_comparativa"/>
+        <sequenceFlow id="flow_matriz_to_sel_ppto_cot" sourceRef="st_genera_matriz_comparativa" targetRef="ut_selecciona_partida_ppto_cotizacion"/>
+        <sequenceFlow id="flow_sel_ppto_cot_to_gw_excede" sourceRef="ut_selecciona_partida_ppto_cotizacion" targetRef="gw_excede_no_existe_ppto"/>
+
+        <sequenceFlow id="flow_excede_cot_yes" name="Yes" sourceRef="gw_excede_no_existe_ppto" targetRef="ut_autorizacion_especial_cotizacion">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${excedeONoExistePpto == true}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_excede_cot_no" name="No" sourceRef="gw_excede_no_existe_ppto" targetRef="ut_autorizacion_jefe_cc_cotizacion">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${excedeONoExistePpto == false}]]></conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="flow_aut_esp_cot_to_gw" sourceRef="ut_autorizacion_especial_cotizacion" targetRef="gw_aprobado_especial_cotizacion"/>
+        <sequenceFlow id="flow_aprob_esp_cot_yes" name="Yes" sourceRef="gw_aprobado_especial_cotizacion" targetRef="ut_autorizacion_jefe_cc_cotizacion">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoEspecialCotizacion == true}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_aprob_esp_cot_no" name="No" sourceRef="gw_aprobado_especial_cotizacion" targetRef="ut_identifica_necesidad">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoEspecialCotizacion == false}]]></conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="flow_jefe_cc_cot_to_gw" sourceRef="ut_autorizacion_jefe_cc_cotizacion" targetRef="gw_decision_jefe_cc_cotizacion"/>
+        <sequenceFlow id="flow_jefe_cc_cot_yes" name="Yes" sourceRef="gw_decision_jefe_cc_cotizacion" targetRef="ut_autorizacion_contraloria_cotizacion">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoCadenaCotizacion == true}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_jefe_cc_cot_no" name="No" sourceRef="gw_decision_jefe_cc_cotizacion" targetRef="gw_aprobado_cotizaciones">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoCadenaCotizacion == false}]]></conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="flow_contraloria_cot_to_gw" sourceRef="ut_autorizacion_contraloria_cotizacion" targetRef="gw_decision_contraloria_cotizacion"/>
+        <sequenceFlow id="flow_contraloria_cot_yes" name="Yes" sourceRef="gw_decision_contraloria_cotizacion" targetRef="ut_autorizacion_direccion_cotizacion">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoCadenaCotizacion == true}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_contraloria_cot_no" name="No" sourceRef="gw_decision_contraloria_cotizacion" targetRef="gw_aprobado_cotizaciones">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoCadenaCotizacion == false}]]></conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="flow_direccion_cot_to_gw" sourceRef="ut_autorizacion_direccion_cotizacion" targetRef="gw_aprobado_cotizaciones"/>
+        <sequenceFlow id="flow_aprob_cadena_cot_yes" name="Yes" sourceRef="gw_aprobado_cotizaciones" targetRef="st_genera_formato_justificacion_pdf">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoCadenaCotizacion == true}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_aprob_cadena_cot_no" name="No" sourceRef="gw_aprobado_cotizaciones" targetRef="ut_selecciona_partida_ppto_cotizacion">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoCadenaCotizacion == false}]]></conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="flow_pdf_to_end" sourceRef="st_genera_formato_justificacion_pdf" targetRef="end_evaluacion_proveedores"/>
+    </process>
+</definitions>

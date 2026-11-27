@@ -1,0 +1,84 @@
+spring:
+  application:
+    name: ms-workflow
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+  jackson:
+    default-property-inclusion: non_null
+
+flowable:
+  database-schema-update: true
+  async-executor-activate: false
+  check-process-definitions: true
+  process-definition-location-prefix: classpath*:/processes/
+
+server:
+  address: 0.0.0.0
+  port: ${APP_PORT:8085}
+  error:
+    include-message: always
+    include-binding-errors: always
+
+app:
+  security:
+    jwt:
+      secret: ${IAM_JWT_SECRET:CHANGE_ME_DEV_SECRET_CHANGE_ME_DEV_SECRET_123456789}
+      issuer: ${IAM_JWT_ISSUER:}
+      audience: ${IAM_JWT_AUDIENCE:}
+      default-role: ${IAM_DEFAULT_ROLE:ROLE_SOLICITANTE}
+    service-api-key: ${WORKFLOW_SERVICE_API_KEY:RASSINI_WORKFLOW_INTERNAL_KEY_2026}
+
+logging:
+  file:
+    name: logs/ms-workflow.log
+  logback:
+    rollingpolicy:
+      file-name-pattern: logs/archive/ms-workflow.%d{yyyy-MM-dd}.%i.log.gz
+      max-file-size: 20MB
+      max-history: 5
+      total-size-cap: 500MB
+      clean-history-on-start: true
+  level:
+    root: INFO
+    com.rassini.workflow: DEBUG
+    org.springframework: INFO
+    org.hibernate: ERROR
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: always
+      show-components: always
+    prometheus:
+      enabled: true
+  metrics:
+    tags:
+      application: ms-workflow
+    export:
+      prometheus:
+        enabled: true
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    enabled: true
