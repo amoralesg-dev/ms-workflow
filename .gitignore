@@ -1,6 +1,96 @@
+# =========================
+# Build / Compiled outputs
+# =========================
 target/
+build/
+out/
+*.class
+*.jar
+*.war
+*.ear
+*.nar
+*.zip
+*.tar.gz
+*.rar
+!mvn/wrapper/maven-wrapper.jar
+!.mvn/wrapper/maven-wrapper.jar
+
+# =========================
+# Environment & Secrets
+# =========================
+.env
+.env.*
+!.env.example
+!.env.template
+.vscode/.env.local
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+
+# =========================
+# Logs, Temp & Caches
+# =========================
 logs/
-.idea/
-.vscode/
-*.iml
 *.log
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+.cache/
+
+# =========================
+# IDEs & Editors
+# =========================
+# IntelliJ IDEA
+.idea/
+*.iws
+*.iml
+*.ipr
+
+# Eclipse / STS
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings/
+.springBeans
+.sts4-cache
+bin/
+
+# VS Code
+.vscode/
+
+# NetBeans
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+# =========================
+# Databases, Dumps & Backups
+# =========================
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.bak
+backups/
+dumps/
+
+# =========================
+# OS (Windows / macOS / Linux)
+# =========================
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+
+# =========================
+# Untracked / Unverified local folders
+# =========================
+Users/

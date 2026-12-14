@@ -7,6 +7,7 @@ import com.rassini.workflow.security.CustomJwtAuthenticationConverter;
 import com.rassini.workflow.security.ServiceApiKeyAuthenticationFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -37,6 +38,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
 
+@Slf4j
 @Configuration
 @EnableMethodSecurity
 @RequiredArgsConstructor
@@ -71,14 +73,34 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
+                        .authenticationEntryPoint((request, response, ex) -> {
+                            log.warn("Rechazo de seguridad HTTP {} {} {} - {}",
+                                    HttpServletResponse.SC_UNAUTHORIZED,
+                                    request.getMethod(),
+                                    request.getRequestURI(),
+                                    "Autenticacion requerida o token invalido");
+                            writeSecurityError(request.getRequestURI(), response, HttpServletResponse.SC_UNAUTHORIZED, "No autenticado", "Token invalido o expirado");
+                        })
                         .jwt(jwt -> jwt
                                 .decoder(jwtDecoder())
                                 .jwtAuthenticationConverter(jwtAuthenticationConverter)))
                 .exceptionHandling(handler -> handler
-                        .authenticationEntryPoint((request, response, ex) ->
-                                writeSecurityError(request.getRequestURI(), response, HttpServletResponse.SC_UNAUTHORIZED, "No autenticado", ex.getMessage()))
-                        .accessDeniedHandler((request, response, ex) ->
-                                writeSecurityError(request.getRequestURI(), response, HttpServletResponse.SC_FORBIDDEN, "Acceso denegado", ex.getMessage())));
+                        .authenticationEntryPoint((request, response, ex) -> {
+                            log.warn("Rechazo de seguridad HTTP {} {} {} - {}",
+                                    HttpServletResponse.SC_UNAUTHORIZED,
+                                    request.getMethod(),
+                                    request.getRequestURI(),
+                                    "Autenticacion requerida o token invalido");
+                            writeSecurityError(request.getRequestURI(), response, HttpServletResponse.SC_UNAUTHORIZED, "No autenticado", ex.getMessage());
+                        })
+                        .accessDeniedHandler((request, response, ex) -> {
+                            log.warn("Rechazo de seguridad HTTP {} {} {} - {}",
+                                    HttpServletResponse.SC_FORBIDDEN,
+                                    request.getMethod(),
+                                    request.getRequestURI(),
+                                    "Permisos insuficientes");
+                            writeSecurityError(request.getRequestURI(), response, HttpServletResponse.SC_FORBIDDEN, "Acceso denegado", ex.getMessage());
+                        }));
 
         return http.build();
     }

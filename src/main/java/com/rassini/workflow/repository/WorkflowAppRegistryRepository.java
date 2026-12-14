@@ -9,4 +9,5 @@ import java.util.Optional;
 @Repository
 public interface WorkflowAppRegistryRepository extends JpaRepository<WorkflowAppRegistry, Long> {
     Optional<WorkflowAppRegistry> findByApplicationCodeAndActiveTrue(String applicationCode);
+    boolean existsByServiceClientIdIgnoreCaseAndActiveTrue(String serviceClientId);
 }

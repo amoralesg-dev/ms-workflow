@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:flowable="http://flowable.org/bpmn"
+             xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+             xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC"
+             xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI"
+             targetNamespace="http://www.rassini.com/bpmn/demo">
+
+    <!-- DEMO S02-09 (SOLO LOCAL): No desplegar automaticamente en DEV/QA/PROD -->
+    <process id="DEMO_DELEGACION_APROBACIONES" name="Demo Delegación y Suplencia de Aprobaciones (S02-09)" isExecutable="true">
+
+        <startEvent id="start_demo_del" name="Inicio Demo Delegación"/>
+
+        <userTask id="ut_demo_del_solicitud"
+                  name="Capturar Solicitud Demo"
+                  flowable:assignee="${requestedBy}"
+                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
+            <documentation>Tarea 1 (Solicitante): Captura inicial de solicitud para probar delegación en la siguiente tarea.</documentation>
+        </userTask>
+
+        <userTask id="ut_demo_del_aprobacion"
+                  name="Aprobar Solicitud Demo (Delegable)"
+                  flowable:candidateGroups="POLIZA_EV_AUT_JEFE_CC">
+            <documentation>Tarea 2 (Aprobación): Delegable vía APIs genéricas de ms-workflow (S02-09). Acciones: APPROVE, REJECT, RETURN.</documentation>
+        </userTask>
+
+        <exclusiveGateway id="gw_demo_del_decision" name="¿Decisión de Aprobación?"/>
+
+        <endEvent id="end_demo_del_aprobado" name="Fin Aprobado"/>
+        <endEvent id="end_demo_del_rechazado" name="Fin Rechazado"/>
+
+        <sequenceFlow id="sf_dd_01" sourceRef="start_demo_del" targetRef="ut_demo_del_solicitud"/>
+        <sequenceFlow id="sf_dd_02" sourceRef="ut_demo_del_solicitud" targetRef="ut_demo_del_aprobacion"/>
+        <sequenceFlow id="sf_dd_03" sourceRef="ut_demo_del_aprobacion" targetRef="gw_demo_del_decision"/>
+
+        <sequenceFlow id="sf_dd_approve" name="APPROVE" sourceRef="gw_demo_del_decision" targetRef="end_demo_del_aprobado">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${lastAction == 'APPROVE'}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="sf_dd_reject" name="REJECT" sourceRef="gw_demo_del_decision" targetRef="end_demo_del_rechazado">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${lastAction == 'REJECT'}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="sf_dd_return" name="RETURN" sourceRef="gw_demo_del_decision" targetRef="ut_demo_del_solicitud">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${lastAction == 'RETURN'}]]></conditionExpression>
+        </sequenceFlow>
+    </process>
+
+    <bpmndi:BPMNDiagram id="BPMNDiagram_DEMO_DELEGACION_APROBACIONES">
+        <bpmndi:BPMNPlane id="BPMNPlane_DEMO_DELEGACION_APROBACIONES" bpmnElement="DEMO_DELEGACION_APROBACIONES">
+            <bpmndi:BPMNShape id="sh_start_demo_del" bpmnElement="start_demo_del"><omgdc:Bounds x="60" y="162" width="36" height="36"/></bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="sh_ut_demo_del_solicitud" bpmnElement="ut_demo_del_solicitud"><omgdc:Bounds x="150" y="140" width="150" height="80"/></bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="sh_ut_demo_del_aprobacion" bpmnElement="ut_demo_del_aprobacion"><omgdc:Bounds x="360" y="140" width="160" height="80"/></bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="sh_gw_demo_del_decision" bpmnElement="gw_demo_del_decision" isMarkerVisible="true"><omgdc:Bounds x="580" y="155" width="50" height="50"/></bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="sh_end_demo_del_aprobado" bpmnElement="end_demo_del_aprobado"><omgdc:Bounds x="700" y="102" width="36" height="36"/></bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="sh_end_demo_del_rechazado" bpmnElement="end_demo_del_rechazado"><omgdc:Bounds x="700" y="222" width="36" height="36"/></bpmndi:BPMNShape>
+
+            <bpmndi:BPMNEdge id="ed_sf_dd_01" bpmnElement="sf_dd_01"><omgdi:waypoint x="96" y="180"/><omgdi:waypoint x="150" y="180"/></bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="ed_sf_dd_02" bpmnElement="sf_dd_02"><omgdi:waypoint x="300" y="180"/><omgdi:waypoint x="360" y="180"/></bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="ed_sf_dd_03" bpmnElement="sf_dd_03"><omgdi:waypoint x="520" y="180"/><omgdi:waypoint x="580" y="180"/></bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="ed_sf_dd_approve" bpmnElement="sf_dd_approve"><omgdi:waypoint x="605" y="155"/><omgdi:waypoint x="605" y="120"/><omgdi:waypoint x="700" y="120"/></bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="ed_sf_dd_reject" bpmnElement="sf_dd_reject"><omgdi:waypoint x="605" y="205"/><omgdi:waypoint x="605" y="240"/><omgdi:waypoint x="700" y="240"/></bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="ed_sf_dd_return" bpmnElement="sf_dd_return"><omgdi:waypoint x="605" y="155"/><omgdi:waypoint x="605" y="60"/><omgdi:waypoint x="225" y="60"/><omgdi:waypoint x="225" y="140"/></bpmndi:BPMNEdge>
+        </bpmndi:BPMNPlane>
+    </bpmndi:BPMNDiagram>
+</definitions>

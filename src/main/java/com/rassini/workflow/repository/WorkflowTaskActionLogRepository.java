@@ -10,5 +10,6 @@ import java.util.Optional;
 @Repository
 public interface WorkflowTaskActionLogRepository extends JpaRepository<WorkflowTaskActionLog, Long> {
     List<WorkflowTaskActionLog> findByProcessInstanceIdOrderByCreatedAtAsc(String processInstanceId);
+    List<WorkflowTaskActionLog> findByPerformedByOrderByCreatedAtDesc(String performedBy);
     Optional<WorkflowTaskActionLog> findByIdempotencyKey(String idempotencyKey);
 }

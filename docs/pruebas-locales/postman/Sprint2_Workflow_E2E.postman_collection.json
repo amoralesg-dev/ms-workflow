@@ -1,0 +1,1096 @@
+{
+  "info": {
+    "_postman_id": "77777777-7777-4777-8777-777777777701",
+    "name": "Rassini - Sprint 2 Workflow E2E (23 Peticiones)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const envName = (pm.environment.get('env_name') || '').toUpperCase();",
+          "const allowWrites = String(pm.environment.get('allow_writes') || 'false').toLowerCase() === 'true';",
+          "const method = pm.request.method.toUpperCase();",
+          "const isWrite = method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS';",
+          "if (isWrite && envName === 'PROD') {",
+          "  throw new Error('BLOQUEADO: Operaciones de escritura (' + method + ') prohibidas en PROD.');",
+          "}",
+          "if (isWrite && !allowWrites) {",
+          "  throw new Error('BLOQUEADO: allow_writes debe ser true para ejecutar ' + method + ' en ' + (envName || 'SIN_ENV'));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Fase A - Autenticacion (OAuth2 PKCE + Verificacion de Claims)",
+      "item": [
+        {
+          "name": "A1 - Validar Token s2_solicitante",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_solicitante_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/my-tasks/summary",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "my-tasks",
+                "summary"
+              ]
+            },
+            "description": "1) En la pestaña Authorization de la colección -> Get New Access Token -> iniciar sesión con s2_solicitante -> copiar el access_token a la variable de entorno s2_solicitante_token. 2) Ejecutar esta petición para verificar sub y permisos."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const tok = pm.environment.get('s2_solicitante_token') || '';",
+                  "const payload = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "pm.test('sub corresponde a s2_solicitante', () => pm.expect(payload.sub).to.eql('s2_solicitante'));",
+                  "pm.test('incluye WORKFLOW_TAREA_COMPLETAR', () => pm.expect(payload.permissions || []).to.include('WORKFLOW_TAREA_COMPLETAR'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A2 - Validar Token s2_comprador",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_comprador_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/my-tasks/summary",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "my-tasks",
+                "summary"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const tok = pm.environment.get('s2_comprador_token') || '';",
+                  "const payload = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "pm.test('sub corresponde a s2_comprador', () => pm.expect(payload.sub).to.eql('s2_comprador'));",
+                  "pm.test('incluye WORKFLOW_TAREA_COMPLETAR', () => pm.expect(payload.permissions || []).to.include('WORKFLOW_TAREA_COMPLETAR'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A3 - Validar Token s2_autorizador_cc",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_autorizador_cc_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/my-tasks/summary",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "my-tasks",
+                "summary"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const tok = pm.environment.get('s2_autorizador_cc_token') || '';",
+                  "const payload = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "pm.test('sub corresponde a s2_autorizador_cc', () => pm.expect(payload.sub).to.eql('s2_autorizador_cc'));",
+                  "pm.test('incluye POLIZA_EV_AUT_JEFE_CC', () => pm.expect(payload.permissions || []).to.include('POLIZA_EV_AUT_JEFE_CC'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A4 - Validar Token s2_contraloria",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_contraloria_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/my-tasks/summary",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "my-tasks",
+                "summary"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const tok = pm.environment.get('s2_contraloria_token') || '';",
+                  "const payload = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "pm.test('sub corresponde a s2_contraloria', () => pm.expect(payload.sub).to.eql('s2_contraloria'));",
+                  "pm.test('incluye POLIZA_EV_AUT_CONTRALORIA', () => pm.expect(payload.permissions || []).to.include('POLIZA_EV_AUT_CONTRALORIA'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A5 - Negativa: Token invalido -> HTTP 401",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{invalid_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/definitions?applicationCode=POLIZA_ELECTRONICA",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "definitions"
+              ],
+              "query": [
+                {
+                  "key": "applicationCode",
+                  "value": "POLIZA_ELECTRONICA"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rechaza token invalido con 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Fase B - Definiciones BPMN",
+      "item": [
+        {
+          "name": "B1 - GET Definiciones Activas (s2_solicitante)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_solicitante_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/definitions?applicationCode=POLIZA_ELECTRONICA&allVersions=false",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "definitions"
+              ],
+              "query": [
+                {
+                  "key": "applicationCode",
+                  "value": "POLIZA_ELECTRONICA"
+                },
+                {
+                  "key": "allVersions",
+                  "value": "false"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json();",
+                  "const evalDef = list.find(d => d.processDefinitionKey === 'EVALUACION_PROVEEDORES');",
+                  "pm.test('EVALUACION_PROVEEDORES presente y activa', () => { pm.expect(evalDef).to.not.be.undefined; pm.expect(evalDef.suspended).to.eql(false); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B2 - GET Todas las Versiones (s2_solicitante)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_solicitante_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/definitions?applicationCode=POLIZA_ELECTRONICA&allVersions=true",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "definitions"
+              ],
+              "query": [
+                {
+                  "key": "applicationCode",
+                  "value": "POLIZA_ELECTRONICA"
+                },
+                {
+                  "key": "allVersions",
+                  "value": "true"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Fase C - Inicio de Instancia (SPRINT2-EVAL-002)",
+      "item": [
+        {
+          "name": "C1 - POST Iniciar Instancia SPRINT2-EVAL-002 (s2_solicitante)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_solicitante_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/instances",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "instances"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"applicationCode\": \"POLIZA_ELECTRONICA\",\n  \"processDefinitionKey\": \"EVALUACION_PROVEEDORES\",\n  \"businessKey\": \"SPRINT2-EVAL-002\",\n  \"businessEntityType\": \"EVALUACION_PROVEEDORES\",\n  \"businessEntityId\": \"SPRINT2-002\",\n  \"idempotencyKey\": \"S2-EVAL-002\",\n  \"variables\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.environment.set('current_instance_id', body.processInstanceId);",
+                  "if (body.activeTasks && body.activeTasks.length > 0) {",
+                  "  pm.environment.set('current_task_id', body.activeTasks[0].taskId);",
+                  "}",
+                  "pm.test('requestedBy es s2_solicitante', () => pm.expect(body.requestedBy).to.eql('s2_solicitante'));",
+                  "pm.test('Primera tarea asignada a s2_solicitante', () => pm.expect(body.activeTasks[0].assignee).to.eql('s2_solicitante'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "C2 - Idempotencia: Reintento con mismo idempotencyKey S2-EVAL-002",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_solicitante_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/instances",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "instances"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"applicationCode\": \"POLIZA_ELECTRONICA\",\n  \"processDefinitionKey\": \"EVALUACION_PROVEEDORES\",\n  \"businessKey\": \"SPRINT2-EVAL-002\",\n  \"businessEntityType\": \"EVALUACION_PROVEEDORES\",\n  \"businessEntityId\": \"SPRINT2-002\",\n  \"idempotencyKey\": \"S2-EVAL-002\",\n  \"variables\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 o 200 idempotente', () => pm.expect([200, 201]).to.include(pm.response.code));",
+                  "const body = pm.response.json();",
+                  "pm.test('Devuelve el mismo processInstanceId', () => pm.expect(body.processInstanceId).to.eql(pm.environment.get('current_instance_id')));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Fase D - Ejecucion de Tareas por Usuario",
+      "item": [
+        {
+          "name": "D1 - Solicitante: GET Mis Tareas",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_solicitante_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/my-tasks?applicationCode=POLIZA_ELECTRONICA",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "my-tasks"
+              ],
+              "query": [
+                {
+                  "key": "applicationCode",
+                  "value": "POLIZA_ELECTRONICA"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const tasks = pm.response.json();",
+                  "const t = tasks.find(x => x.processInstanceId === pm.environment.get('current_instance_id'));",
+                  "if (t) pm.environment.set('current_task_id', t.taskId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "D2 - Solicitante: POST Completar Tarea Activa",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_solicitante_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/{{current_task_id}}/complete",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "{{current_task_id}}",
+                "complete"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"COMPLETE\",\n  \"comment\": \"Completada por s2_solicitante\",\n  \"variables\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "if (body.activeTasks && body.activeTasks.length > 0) pm.environment.set('current_task_id', body.activeTasks[0].taskId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "D3 - Comprador: GET Mis Tareas",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_comprador_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/my-tasks?applicationCode=POLIZA_ELECTRONICA",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "my-tasks"
+              ],
+              "query": [
+                {
+                  "key": "applicationCode",
+                  "value": "POLIZA_ELECTRONICA"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const tasks = pm.response.json();",
+                  "const t = tasks.find(x => x.processInstanceId === pm.environment.get('current_instance_id'));",
+                  "if (t) pm.environment.set('current_task_id', t.taskId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "D4 - Comprador: POST Claim Tarea",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_comprador_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/{{current_task_id}}/claim",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "{{current_task_id}}",
+                "claim"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "D5 - Comprador: POST Completar Tarea",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_comprador_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/{{current_task_id}}/complete",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "{{current_task_id}}",
+                "complete"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"COMPLETE\",\n  \"comment\": \"Completada por s2_comprador\",\n  \"variables\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "if (body.activeTasks && body.activeTasks.length > 0) pm.environment.set('current_task_id', body.activeTasks[0].taskId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "D6 - Autorizador CC: GET Mis Tareas",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_autorizador_cc_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/my-tasks?applicationCode=POLIZA_ELECTRONICA",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "my-tasks"
+              ],
+              "query": [
+                {
+                  "key": "applicationCode",
+                  "value": "POLIZA_ELECTRONICA"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const tasks = pm.response.json();",
+                  "const t = tasks.find(x => x.processInstanceId === pm.environment.get('current_instance_id'));",
+                  "if (t) pm.environment.set('current_task_id', t.taskId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "D7 - Autorizador CC: POST Claim + Aprobar",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_autorizador_cc_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/{{current_task_id}}/complete",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "{{current_task_id}}",
+                "complete"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"APPROVE\",\n  \"comment\": \"Aprobado por s2_autorizador_cc\",\n  \"variables\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "if (body.activeTasks && body.activeTasks.length > 0) pm.environment.set('current_task_id', body.activeTasks[0].taskId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "D8 - Contraloria: GET Mis Tareas",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_contraloria_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/my-tasks?applicationCode=POLIZA_ELECTRONICA",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "my-tasks"
+              ],
+              "query": [
+                {
+                  "key": "applicationCode",
+                  "value": "POLIZA_ELECTRONICA"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const tasks = pm.response.json();",
+                  "const t = tasks.find(x => x.processInstanceId === pm.environment.get('current_instance_id'));",
+                  "if (t) pm.environment.set('current_task_id', t.taskId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "D9 - Contraloria: POST Aprobar",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_contraloria_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/{{current_task_id}}/complete",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "{{current_task_id}}",
+                "complete"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"APPROVE\",\n  \"comment\": \"Aprobado por s2_contraloria\",\n  \"variables\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "if (body.activeTasks && body.activeTasks.length > 0) pm.environment.set('current_task_id', body.activeTasks[0].taskId);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Fase E - Seguridad, Historial y Notificaciones",
+      "item": [
+        {
+          "name": "E1 - Negativa: Usuario equivocado intenta completar tarea ajena -> HTTP 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_comprador_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/{{current_task_id}}/complete",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "{{current_task_id}}",
+                "complete"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"COMPLETE\",\n  \"comment\": \"Intento no autorizado\",\n  \"variables\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rechaza tarea ajena con 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "E2 - GET Historial de Instancia",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_solicitante_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/instances/{{current_instance_id}}/history",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "instances",
+                "{{current_instance_id}}",
+                "history"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "E3 - GET Diagrama BPMN PNG",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_solicitante_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/instances/{{current_instance_id}}/diagram",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "instances",
+                "{{current_instance_id}}",
+                "diagram"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "E4 - GET Notificaciones",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_solicitante_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/notifications?applicationCode=POLIZA_ELECTRONICA",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "notifications"
+              ],
+              "query": [
+                {
+                  "key": "applicationCode",
+                  "value": "POLIZA_ELECTRONICA"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json();",
+                  "if (list && list.length > 0) pm.environment.set('current_notification_id', list[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "E5 - PATCH Marcar Notificacion Leida",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_solicitante_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/notifications/{{current_notification_id}}/read",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "notifications",
+                "{{current_notification_id}}",
+                "read"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

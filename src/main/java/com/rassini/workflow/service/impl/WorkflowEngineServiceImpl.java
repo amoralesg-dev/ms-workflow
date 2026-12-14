@@ -3,15 +3,25 @@ package com.rassini.workflow.service.impl;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rassini.workflow.dto.CompleteWorkflowTaskRequest;
+import com.rassini.workflow.dto.DelegateWorkflowTaskRequest;
+import com.rassini.workflow.dto.ReassignWorkflowTaskRequest;
+import com.rassini.workflow.dto.RevokeDelegationRequest;
+import com.rassini.workflow.dto.WorkflowTaskDelegationDTO;
+import com.rassini.workflow.entity.WorkflowTaskDelegation;
+import com.rassini.workflow.repository.WorkflowTaskDelegationRepository;
+import com.rassini.workflow.security.DelegateIdentityValidationService;
+import org.flowable.task.api.DelegationState;
 import com.rassini.workflow.dto.StartWorkflowInstanceRequest;
 import com.rassini.workflow.dto.WorkflowDefinitionDTO;
 import com.rassini.workflow.dto.WorkflowHistoryItemDTO;
 import com.rassini.workflow.dto.WorkflowInstanceDTO;
 import com.rassini.workflow.dto.WorkflowNotificationDTO;
 import com.rassini.workflow.dto.WorkflowTaskDTO;
+import com.rassini.workflow.dto.WorkflowTaskSummaryDTO;
 import com.rassini.workflow.entity.WorkflowAppRegistry;
 import com.rassini.workflow.entity.WorkflowInstanceLink;
 import com.rassini.workflow.entity.WorkflowNotification;
+import com.rassini.workflow.entity.WorkflowNotificationRead;
 import com.rassini.workflow.entity.WorkflowTaskActionLog;
 import com.rassini.workflow.exception.BusinessException;
 import com.rassini.workflow.exception.DuplicateActionException;
@@ -19,8 +29,11 @@ import com.rassini.workflow.exception.ResourceNotFoundException;
 import com.rassini.workflow.repository.WorkflowAppRegistryRepository;
 import com.rassini.workflow.repository.WorkflowInstanceLinkRepository;
 import com.rassini.workflow.repository.WorkflowNotificationRepository;
+import com.rassini.workflow.repository.WorkflowNotificationReadRepository;
 import com.rassini.workflow.repository.WorkflowTaskActionLogRepository;
+import com.rassini.workflow.security.WorkflowResourceAuthorizationService;
 import com.rassini.workflow.service.WorkflowEngineService;
+import com.rassini.workflow.service.WorkflowSubstitutionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.flowable.bpmn.model.BpmnModel;
@@ -44,9 +57,13 @@ import org.flowable.identitylink.api.IdentityLink;
 import org.flowable.image.impl.DefaultProcessDiagramGenerator;
 import org.flowable.task.api.Task;
 import org.flowable.variable.api.history.HistoricVariableInstance;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -79,20 +96,40 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
     private final WorkflowInstanceLinkRepository instanceLinkRepository;
     private final WorkflowTaskActionLogRepository actionLogRepository;
     private final WorkflowNotificationRepository notificationRepository;
+    private final WorkflowNotificationReadRepository notificationReadRepository;
+    private final WorkflowTaskDelegationRepository delegationRepository;
+    private final WorkflowResourceAuthorizationService authorizationService;
+    private final DelegateIdentityValidationService delegateIdentityValidationService;
+    private final WorkflowSubstitutionService substitutionService;
+    private final LegacyEvaluacionProveedoresGatewayAdapter legacyEvaluacionAdapter;
+    private final PlatformTransactionManager transactionManager;
     private final ObjectMapper objectMapper;
 
     @Override
     @Transactional(readOnly = true)
     public List<WorkflowDefinitionDTO> listDefinitions(String applicationCode) {
+        return listDefinitions(applicationCode, false);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<WorkflowDefinitionDTO> listDefinitions(String applicationCode, boolean allVersions) {
         Set<String> allowedKeys = null;
         if (applicationCode != null && !applicationCode.isBlank()) {
             WorkflowAppRegistry app = validateApplication(applicationCode);
+            authorizationService.assertCanAccessApplication(app);
             allowedKeys = parseAllowedKeys(app.getAllowedProcessKeys());
+        } else {
+            allowedKeys = authorizationService.resolveAuthorizedProcessKeysForCurrentUser();
         }
 
-        List<ProcessDefinition> defs = repositoryService.createProcessDefinitionQuery()
-                .latestVersion()
+        var query = repositoryService.createProcessDefinitionQuery();
+        if (!allVersions) {
+            query.latestVersion();
+        }
+        List<ProcessDefinition> defs = query
                 .orderByProcessDefinitionKey().asc()
+                .orderByProcessDefinitionVersion().asc()
                 .list();
 
         Map<String, Date> deploymentDates = repositoryService.createDeploymentQuery().list().stream()
@@ -118,20 +155,44 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
     }
 
     @Override
-    @Transactional
     public WorkflowInstanceDTO startInstance(StartWorkflowInstanceRequest request, String requestedBy) {
         String appCode = request.getApplicationCode().trim().toUpperCase();
         String procKey = request.getProcessDefinitionKey().trim();
+        String idempotencyKey = (request.getIdempotencyKey() != null && !request.getIdempotencyKey().isBlank())
+                ? request.getIdempotencyKey().trim()
+                : appCode + ":" + procKey + ":" + request.getBusinessEntityType().trim() + ":" + request.getBusinessEntityId().trim();
 
+        TransactionTemplate txNew = new TransactionTemplate(transactionManager);
+        txNew.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+        try {
+            return txNew.execute(status -> startInstanceInTransaction(request, requestedBy, appCode, procKey, idempotencyKey));
+        } catch (DataIntegrityViolationException ex) {
+            // Clasificación específica: recuperar en una transacción independiente (REQUIRES_NEW)
+            // únicamente si la colisión corresponde a idempotency_key ya persistido por un hilo concurrente.
+            WorkflowInstanceDTO existing = txNew.execute(status ->
+                    instanceLinkRepository.findByIdempotencyKey(idempotencyKey)
+                            .map(this::buildInstanceDTO)
+                            .orElse(null));
+            if (existing != null) {
+                log.info("[MS-WORKFLOW][IDEMPOTENCY] Colisión concurrente resuelta idempotentemente para idempotencyKey={}", idempotencyKey);
+                return existing;
+            }
+            throw ex;
+        }
+    }
+
+    private WorkflowInstanceDTO startInstanceInTransaction(StartWorkflowInstanceRequest request,
+                                                           String requestedBy,
+                                                           String appCode,
+                                                           String procKey,
+                                                           String idempotencyKey) {
         WorkflowAppRegistry app = validateApplication(appCode);
+        authorizationService.assertCanAccessApplication(app);
         Set<String> allowedKeys = parseAllowedKeys(app.getAllowedProcessKeys());
         if (!allowedKeys.contains(procKey)) {
             throw new AccessDeniedException("La aplicación " + appCode + " no está autorizada para iniciar el proceso " + procKey);
         }
-
-        String idempotencyKey = (request.getIdempotencyKey() != null && !request.getIdempotencyKey().isBlank())
-                ? request.getIdempotencyKey().trim()
-                : appCode + ":" + procKey + ":" + request.getBusinessEntityType().trim() + ":" + request.getBusinessEntityId().trim();
 
         // Idempotencia: si ya existe una instancia con esa clave de idempotencia, retornarla sin duplicar
         Optional<WorkflowInstanceLink> existingByIdem = instanceLinkRepository.findByIdempotencyKey(idempotencyKey);
@@ -167,16 +228,21 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
             vars.putAll(request.getVariables());
         }
         String effectiveUser = (requestedBy != null && !requestedBy.isBlank()) ? requestedBy : "solicitante";
-        String costCenter = (request.getCostCenterCode() != null && !request.getCostCenterCode().isBlank())
-                ? request.getCostCenterCode().trim()
-                : String.valueOf(vars.getOrDefault("costCenterCode", "9079"));
+        String costCenter = null;
+        if (request.getCostCenterCode() != null && !request.getCostCenterCode().isBlank()) {
+            costCenter = request.getCostCenterCode().trim();
+        } else if (vars.get("costCenterCode") != null && !String.valueOf(vars.get("costCenterCode")).isBlank()) {
+            costCenter = String.valueOf(vars.get("costCenterCode")).trim();
+        }
 
         vars.put("applicationCode", appCode);
         vars.put("businessKey", request.getBusinessKey().trim());
         vars.put("businessEntityType", request.getBusinessEntityType().trim());
         vars.put("businessEntityId", request.getBusinessEntityId().trim());
         vars.put("requestedBy", effectiveUser);
-        vars.put("costCenterCode", costCenter);
+        if (costCenter != null) {
+            vars.put("costCenterCode", costCenter);
+        }
 
         ProcessInstance pi = runtimeService.startProcessInstanceByKey(procKey, request.getBusinessKey().trim(), vars);
 
@@ -209,7 +275,7 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
                 .completedAt(isEnded ? LocalDateTime.now() : null)
                 .build();
 
-        WorkflowInstanceLink saved = instanceLinkRepository.save(link);
+        WorkflowInstanceLink saved = instanceLinkRepository.saveAndFlush(link);
         createNotificationsForTasks(saved, activeTasks);
 
         return buildInstanceDTO(saved);
@@ -220,12 +286,15 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
     public WorkflowInstanceDTO getInstance(String processInstanceId) {
         WorkflowInstanceLink link = instanceLinkRepository.findByProcessInstanceId(processInstanceId)
                 .orElseThrow(() -> new ResourceNotFoundException("Instancia de workflow no encontrada: " + processInstanceId));
+        authorizationService.assertCanReadInstance(link);
         return buildInstanceDTO(link);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<WorkflowInstanceDTO> listInstancesByEntity(String applicationCode, String businessEntityType, String businessEntityId) {
+        WorkflowAppRegistry app = validateApplication(applicationCode);
+        authorizationService.assertCanAccessApplication(app);
         List<WorkflowInstanceLink> links;
         if (businessEntityType != null && !businessEntityType.isBlank() && businessEntityId != null && !businessEntityId.isBlank()) {
             links = instanceLinkRepository.findByApplicationCodeAndBusinessEntityTypeAndBusinessEntityIdOrderByCreatedAtDesc(
@@ -239,9 +308,9 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
     @Override
     @Transactional(readOnly = true)
     public List<WorkflowHistoryItemDTO> getInstanceHistory(String processInstanceId) {
-        if (instanceLinkRepository.findByProcessInstanceId(processInstanceId).isEmpty()) {
-            throw new ResourceNotFoundException("Instancia de workflow no encontrada: " + processInstanceId);
-        }
+        WorkflowInstanceLink link = instanceLinkRepository.findByProcessInstanceId(processInstanceId)
+                .orElseThrow(() -> new ResourceNotFoundException("Instancia de workflow no encontrada: " + processInstanceId));
+        authorizationService.assertCanReadInstance(link);
 
         List<HistoricActivityInstance> activities = historyService.createHistoricActivityInstanceQuery()
                 .processInstanceId(processInstanceId)
@@ -279,10 +348,15 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
     @Override
     @Transactional(readOnly = true)
     public List<WorkflowTaskDTO> getMyTasks(String username, Set<String> roles, String costCenterCode, String applicationCode) {
-        List<Task> allActiveTasks = taskService.createTaskQuery()
-                .active()
-                .orderByTaskCreateTime().desc()
-                .list();
+        return getMyTasks(username, roles, costCenterCode, applicationCode, null, null, "desc");
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<WorkflowTaskDTO> getMyTasks(String username, Set<String> roles, String costCenterCode, String applicationCode,
+                                            Integer page, Integer size, String sort) {
+        var query = taskService.createTaskQuery().active().orderByTaskCreateTime();
+        List<Task> allActiveTasks = "asc".equalsIgnoreCase(sort) ? query.asc().list() : query.desc().list();
 
         Set<String> normalizedRoles = normalizeAuthorities(roles, costCenterCode);
 
@@ -303,7 +377,36 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
                 result.add(toTaskDTO(task, link, candidateGroups));
             }
         }
-        return result;
+        return applyPagination(result, page, size);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public WorkflowTaskSummaryDTO getMyTasksSummary(String username, Set<String> roles, String costCenterCode) {
+        List<WorkflowTaskDTO> tasks = getMyTasks(username, roles, costCenterCode, null, null, null, "desc");
+        List<WorkflowNotificationDTO> unreadNotifs = getMyNotifications(username, roles, true, null, null, null);
+
+        Map<String, long[]> countsByApp = new LinkedHashMap<>();
+        for (WorkflowTaskDTO t : tasks) {
+            countsByApp.computeIfAbsent(t.getApplicationCode(), k -> new long[2])[0]++;
+        }
+        for (WorkflowNotificationDTO n : unreadNotifs) {
+            countsByApp.computeIfAbsent(n.getApplicationCode(), k -> new long[2])[1]++;
+        }
+
+        List<WorkflowTaskSummaryDTO.ApplicationSummaryDTO> byApp = countsByApp.entrySet().stream()
+                .map(e -> WorkflowTaskSummaryDTO.ApplicationSummaryDTO.builder()
+                        .applicationCode(e.getKey())
+                        .pendingTasks(e.getValue()[0])
+                        .unreadNotifications(e.getValue()[1])
+                        .build())
+                .toList();
+
+        return WorkflowTaskSummaryDTO.builder()
+                .totalPendingTasks(tasks.size())
+                .unreadNotifications(unreadNotifs.size())
+                .byApplication(byApp)
+                .build();
     }
 
     @Override
@@ -316,6 +419,15 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
         WorkflowInstanceLink link = instanceLinkRepository.findByProcessInstanceId(task.getProcessInstanceId())
                 .orElseThrow(() -> new ResourceNotFoundException("Instancia asociada no encontrada: " + task.getProcessInstanceId()));
         List<String> candidateGroups = getTaskCandidateGroups(task.getId());
+        var auth = authorizationService.getCurrentAuthentication();
+        boolean userMatches = false;
+        if (auth != null) {
+            Set<String> authRoles = auth.getAuthorities().stream()
+                    .map(org.springframework.security.core.GrantedAuthority::getAuthority)
+                    .collect(Collectors.toSet());
+            userMatches = canUserAccessTask(task, candidateGroups, auth.getName(), normalizeAuthorities(authRoles, null), link.getCostCenterCode(), null);
+        }
+        authorizationService.assertCanReadTask(link, task.getAssignee(), candidateGroups, userMatches);
         return toTaskDTO(task, link, candidateGroups);
     }
 
@@ -332,6 +444,8 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
 
         WorkflowInstanceLink link = instanceLinkRepository.findByProcessInstanceId(task.getProcessInstanceId())
                 .orElseThrow(() -> new ResourceNotFoundException("Instancia asociada no encontrada"));
+        WorkflowAppRegistry app = validateApplication(link.getApplicationCode());
+        authorizationService.assertCanAccessApplication(app);
         List<String> candidateGroups = getTaskCandidateGroups(task.getId());
         Set<String> normalizedRoles = normalizeAuthorities(roles, null);
 
@@ -355,14 +469,22 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
             throw new DuplicateActionException("Acción duplicada detectada para la tarea " + taskId);
         }
 
-        Task task = taskService.createTaskQuery().taskId(taskId).singleResult();
-        if (task == null) {
+        Task initialTask = taskService.createTaskQuery().taskId(taskId).singleResult();
+        if (initialTask == null) {
             throw new DuplicateActionException("La tarea " + taskId + " ya fue completada o no está activa");
         }
 
+        // S02-09: verificar vencimiento de delegación bajo demanda antes de autorizar ejecución
+        WorkflowTaskDelegation activeDelegation = enforceDelegationExpirationIfNeeded(initialTask);
+        if (activeDelegation != null && "EXPIRED".equals(activeDelegation.getStatus())
+                && username != null && username.equalsIgnoreCase(activeDelegation.getDelegatedTo())) {
+            throw new AccessDeniedException("La delegación temporal sobre la tarea " + taskId + " ha expirado");
+        }
+        final Task task = taskService.createTaskQuery().taskId(taskId).singleResult();
+
         WorkflowInstanceLink link = instanceLinkRepository.findByProcessInstanceId(task.getProcessInstanceId())
                 .orElseThrow(() -> new ResourceNotFoundException("Instancia de proceso no encontrada: " + task.getProcessInstanceId()));
-
+        WorkflowAppRegistry app = validateApplication(link.getApplicationCode());
         List<String> candidateGroups = getTaskCandidateGroups(task.getId());
         Set<String> normalizedRoles = normalizeAuthorities(roles, null);
         if (username == null || username.isBlank() || "anonymousUser".equalsIgnoreCase(username)
@@ -370,7 +492,18 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
             throw new AccessDeniedException("Una identidad técnica no puede completar tareas humanas de workflow");
         }
 
-        if (!canUserAccessTask(task, candidateGroups, username, normalizedRoles, link.getCostCenterCode(), null)) {
+        boolean isActiveDelegate = activeDelegation != null
+                && "ACTIVE".equals(activeDelegation.getStatus())
+                && username.equalsIgnoreCase(activeDelegation.getDelegatedTo());
+
+        if (isActiveDelegate) {
+            delegateIdentityValidationService.assertActiveIamUser(username);
+            delegateIdentityValidationService.assertTitularStillAuthorized(activeDelegation.getOriginalOwner(), candidateGroups);
+        } else {
+            authorizationService.assertCanAccessApplication(app);
+        }
+
+        if (!isActiveDelegate && !canUserAccessTask(task, candidateGroups, username, normalizedRoles, link.getCostCenterCode(), null)) {
             throw new AccessDeniedException("El usuario " + username + " no está autorizado para ejecutar la tarea " + task.getName());
         }
 
@@ -381,7 +514,7 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
         }
 
         String action = request.getAction().trim().toUpperCase();
-        List<String> allowedActions = determineAllowedActions(task.getTaskDefinitionKey());
+        List<String> allowedActions = determineAllowedActions(task.getTaskDefinitionKey(), candidateGroups);
         if (!allowedActions.contains(action)) {
             throw new BusinessException("La acción '" + action + "' no está permitida para la actividad '" + task.getName()
                     + "'. Acciones permitidas: " + allowedActions);
@@ -400,14 +533,24 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
             }
         }
 
-        // Aplicar determinísticamente las variables de control de compuertas BPMN según la tarea y la acción
-        applyGatewayControlVariables(task.getTaskDefinitionKey(), action, currentVars);
+        // Aplicar determinísticamente variables estándar genéricas y adaptador legacy aislado si corresponde
+        applyGatewayControlVariables(link.getProcessDefinitionKey(), task.getTaskDefinitionKey(), action, username, currentVars);
 
-        if (request.getComment() != null && !request.getComment().isBlank()) {
-            taskService.addComment(taskId, link.getProcessInstanceId(), request.getComment().trim());
+        String auditComment = request.getComment() != null ? request.getComment().trim() : null;
+        if (isActiveDelegate && activeDelegation != null) {
+            String delegationPrefix = "APPROVE".equals(action)
+                    ? "Aprobado por " + username + ", en representación de " + activeDelegation.getOriginalOwner()
+                    : "Acción " + action + " ejecutada por " + username + ", en representación de " + activeDelegation.getOriginalOwner();
+            auditComment = (auditComment != null && !auditComment.isBlank())
+                    ? delegationPrefix + " — " + auditComment
+                    : delegationPrefix;
         }
 
-        // Guardar log de auditoría de tarea con clave de idempotencia única
+        if (auditComment != null && !auditComment.isBlank()) {
+            taskService.addComment(taskId, link.getProcessInstanceId(), auditComment);
+        }
+
+        // Guardar log de auditoría de tarea con clave de idempotencia única (flush inmediato para detectar colisión)
         WorkflowTaskActionLog logEntry = WorkflowTaskActionLog.builder()
                 .processInstanceId(link.getProcessInstanceId())
                 .taskId(taskId)
@@ -415,14 +558,33 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
                 .taskName(task.getName())
                 .actionType(action)
                 .performedBy(username)
-                .performedRole(String.join(",", normalizedRoles))
-                .comment(request.getComment())
+                .performedRole(truncatePerformedRole(normalizedRoles))
+                .comment(auditComment)
                 .idempotencyKey(idemKey)
                 .createdAt(LocalDateTime.now())
                 .build();
-        actionLogRepository.save(logEntry);
+        try {
+            actionLogRepository.saveAndFlush(logEntry);
+        } catch (DataIntegrityViolationException ex) {
+            TransactionTemplate txRead = new TransactionTemplate(transactionManager);
+            txRead.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            txRead.setReadOnly(true);
+            Boolean alreadyExists = txRead.execute(s -> actionLogRepository.findByIdempotencyKey(idemKey).isPresent());
+            if (Boolean.TRUE.equals(alreadyExists)) {
+                throw new DuplicateActionException("Acción duplicada detectada en concurrencia para la tarea " + taskId);
+            }
+            throw ex;
+        }
 
+        if (task.getDelegationState() == DelegationState.PENDING) {
+            taskService.resolveTask(taskId, currentVars);
+        }
         taskService.complete(taskId, currentVars);
+
+        if (activeDelegation != null && "ACTIVE".equals(activeDelegation.getStatus())) {
+            activeDelegation.setStatus("COMPLETED");
+            delegationRepository.save(activeDelegation);
+        }
 
         // Actualizar estado del link de instancia tras la transición BPMN
         boolean stillRunning = runtimeService.createProcessInstanceQuery()
@@ -439,6 +601,9 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
             link.setCurrentActivityName("Finalizado");
             link.setCompletedAt(LocalDateTime.now());
         } else {
+            // S02-10: aplicar suplencias programadas activas únicamente a tareas con titular nominal
+            substitutionService.applyActiveSubstitutionsToTasks(link, nextTasks);
+            nextTasks = taskService.createTaskQuery().processInstanceId(link.getProcessInstanceId()).orderByTaskCreateTime().asc().list();
             link.setStatus("ACTIVE");
             link.setCurrentActivityId(nextTasks.get(0).getTaskDefinitionKey());
             link.setCurrentActivityName(nextTasks.get(0).getName());
@@ -450,6 +615,30 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
         link.setVariablesJson(toJson(currentVars));
         WorkflowInstanceLink updatedLink = instanceLinkRepository.save(link);
 
+        if ("REJECT".equals(action) || "RETURN".equals(action)) {
+            String eventType = "REJECT".equals(action) ? "TASK_REJECTED" : "TASK_RETURNED";
+            createLifecycleNotification(
+                    updatedLink,
+                    taskId,
+                    eventType,
+                    updatedLink.getRequestedBy(),
+                    "Solicitud " + ("REJECT".equals(action) ? "rechazada" : "devuelta") + ": " + task.getName(),
+                    "Folio/Referencia " + updatedLink.getBusinessKey() + " fue "
+                            + ("REJECT".equals(action) ? "rechazada" : "devuelta")
+                            + " por " + username + ". Comentario: " + request.getComment().trim(),
+                    updatedLink.getProcessInstanceId() + ":" + taskId + ":" + eventType + ":USER:" + updatedLink.getRequestedBy());
+        }
+        if ("COMPLETED".equals(updatedLink.getStatus())) {
+            createLifecycleNotification(
+                    updatedLink,
+                    taskId,
+                    "PROCESS_COMPLETED",
+                    updatedLink.getRequestedBy(),
+                    "Proceso finalizado: " + updatedLink.getProcessDefinitionKey(),
+                    "Folio/Referencia " + updatedLink.getBusinessKey() + " ha completado su flujo de aprobación.",
+                    updatedLink.getProcessInstanceId() + ":PROCESS_COMPLETED:USER:" + updatedLink.getRequestedBy());
+        }
+
         createNotificationsForTasks(updatedLink, nextTasks);
         return buildInstanceDTO(updatedLink);
     }
@@ -459,6 +648,7 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
     public byte[] getInstanceDiagram(String processInstanceId) {
         WorkflowInstanceLink link = instanceLinkRepository.findByProcessInstanceId(processInstanceId)
                 .orElseThrow(() -> new ResourceNotFoundException("Instancia de workflow no encontrada: " + processInstanceId));
+        authorizationService.assertCanReadInstance(link);
 
         HistoricProcessInstance hpi = historyService.createHistoricProcessInstanceQuery()
                 .processInstanceId(processInstanceId)
@@ -487,6 +677,9 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
     @Override
     @Transactional(readOnly = true)
     public String getInstanceBpmnXml(String processInstanceId) {
+        WorkflowInstanceLink link = instanceLinkRepository.findByProcessInstanceId(processInstanceId)
+                .orElseThrow(() -> new ResourceNotFoundException("Instancia no encontrada: " + processInstanceId));
+        authorizationService.assertCanReadInstance(link);
         HistoricProcessInstance hpi = historyService.createHistoricProcessInstanceQuery()
                 .processInstanceId(processInstanceId)
                 .singleResult();
@@ -506,70 +699,119 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
     @Override
     @Transactional(readOnly = true)
     public List<WorkflowNotificationDTO> getMyNotifications(String username, Set<String> roles) {
-        List<String> roleList = roles == null ? List.of() : new ArrayList<>(normalizeAuthorities(roles, null));
-        return notificationRepository
-                .findByRecipientUserOrRecipientRoleInOrderByCreatedAtDesc(username, roleList.isEmpty() ? List.of("NONE") : roleList)
+        return getMyNotifications(username, roles, false, null, null, null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<WorkflowNotificationDTO> getMyNotifications(String username, Set<String> roles, boolean unreadOnly,
+                                                            String applicationCode, Integer page, Integer size) {
+        Set<String> matchableRoles = buildMatchableRoles(roles);
+        List<String> queryRoles = matchableRoles.isEmpty() ? List.of("__NONE__") : new ArrayList<>(matchableRoles);
+
+        Map<Long, LocalDateTime> readByUser = notificationReadRepository.findByUsername(username).stream()
+                .collect(Collectors.toMap(WorkflowNotificationRead::getNotificationId, WorkflowNotificationRead::getReadAt, (a, b) -> a));
+
+        List<WorkflowNotificationDTO> filtered = notificationRepository
+                .findByRecipientUserOrRecipientRoleInOrderByCreatedAtDesc(username, queryRoles)
                 .stream()
-                .map(n -> WorkflowNotificationDTO.builder()
-                        .id(n.getId())
-                        .applicationCode(n.getApplicationCode())
-                        .processInstanceId(n.getProcessInstanceId())
-                        .taskId(n.getTaskId())
-                        .recipientUser(n.getRecipientUser())
-                        .recipientRole(n.getRecipientRole())
-                        .costCenterCode(n.getCostCenterCode())
-                        .title(n.getTitle())
-                        .message(n.getMessage())
-                        .readFlag(Boolean.TRUE.equals(n.getReadFlag()))
-                        .createdAt(n.getCreatedAt())
-                        .build())
+                .filter(n -> isNotificationAccessibleToUser(n, username, matchableRoles))
+                .filter(n -> applicationCode == null || applicationCode.isBlank()
+                        || applicationCode.trim().equalsIgnoreCase(n.getApplicationCode()))
+                .map(n -> toNotificationDTOForUser(n, readByUser))
+                .filter(dto -> !unreadOnly || !dto.isReadFlag())
                 .toList();
+
+        return applyPagination(filtered, page, size);
+    }
+
+    @Override
+    @Transactional
+    public WorkflowNotificationDTO markNotificationAsRead(Long notificationId, String username, Set<String> roles) {
+        WorkflowNotification notif = notificationRepository.findById(notificationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Notificación no encontrada: " + notificationId));
+
+        Set<String> matchableRoles = buildMatchableRoles(roles);
+        if (!isNotificationAccessibleToUser(notif, username, matchableRoles)) {
+            throw new AccessDeniedException("Acceso denegado a la notificación solicitada");
+        }
+
+        LocalDateTime readAt;
+        if (notif.getRecipientUser() != null && !notif.getRecipientUser().isBlank()) {
+            // Notificación individual: actualizar read_flag y registrar lectura idempotente
+            if (!Boolean.TRUE.equals(notif.getReadFlag())) {
+                notif.setReadFlag(true);
+                notif.setReadAt(LocalDateTime.now());
+                notif = notificationRepository.save(notif);
+            }
+            readAt = notif.getReadAt();
+        } else {
+            // Notificación compartida por candidateGroup: registrar lectura individual en workflow_notification_read
+            // en transacción REQUIRES_NEW para manejar reintentos concurrentes de forma idempotente sin ensuciar la transacción.
+            TransactionTemplate txNew = new TransactionTemplate(transactionManager);
+            txNew.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            WorkflowNotificationRead readRecord;
+            try {
+                readRecord = txNew.execute(status -> notificationReadRepository
+                        .findByNotificationIdAndUsername(notificationId, username)
+                        .orElseGet(() -> notificationReadRepository.saveAndFlush(WorkflowNotificationRead.builder()
+                                .notificationId(notificationId)
+                                .username(username)
+                                .readAt(LocalDateTime.now())
+                                .build())));
+            } catch (DataIntegrityViolationException ex) {
+                readRecord = txNew.execute(status -> notificationReadRepository
+                        .findByNotificationIdAndUsername(notificationId, username)
+                        .orElseThrow(() -> ex));
+            }
+            readAt = readRecord.getReadAt();
+        }
+
+        return WorkflowNotificationDTO.builder()
+                .id(notif.getId())
+                .applicationCode(notif.getApplicationCode())
+                .processInstanceId(notif.getProcessInstanceId())
+                .taskId(notif.getTaskId())
+                .recipientUser(notif.getRecipientUser())
+                .recipientRole(notif.getRecipientRole())
+                .costCenterCode(notif.getCostCenterCode())
+                .eventType(notif.getEventType())
+                .title(notif.getTitle())
+                .message(notif.getMessage())
+                .readFlag(true)
+                .readAt(readAt)
+                .createdAt(notif.getCreatedAt())
+                .build();
     }
 
     // =========================================================================
     // MÉTODOS PRIVADOS DE SOPORTE Y REGLAS DEL MOTOR
     // =========================================================================
 
-    private void applyGatewayControlVariables(String taskDefinitionKey, String action, Map<String, Object> vars) {
+    private void applyGatewayControlVariables(String processDefinitionKey,
+                                              String taskDefinitionKey,
+                                              String action,
+                                              String performedBy,
+                                              Map<String, Object> vars) {
         boolean isApproved = "APPROVE".equalsIgnoreCase(action) || "COMPLETE".equalsIgnoreCase(action);
 
-        switch (taskDefinitionKey) {
-            case "ut_crea_requisicion" -> {
-                if (!vars.containsKey("existeContrato")) {
-                    vars.put("existeContrato", false);
-                }
-            }
-            case "ut_selecciona_crea_partida_ppto" -> {
-                if (!vars.containsKey("excedePpto")) {
-                    vars.put("excedePpto", false);
-                }
-            }
-            case "ut_autorizacion_especial_contrato" -> vars.put("aprobadoEspecialContrato", isApproved);
-            case "ut_autorizacion_jefe_cc_contrato" -> vars.put("aprobadoJefeCcContrato", isApproved);
-            case "ut_autorizacion_contraloria_contrato" -> vars.put("aprobadoContraloriaContrato", isApproved);
-            case "ut_carga_cotizaciones" -> {
-                Object countObj = vars.get("cantidadCotizaciones");
-                int count = countObj instanceof Number n ? n.intValue() : 0;
-                if (!vars.containsKey("existenTresCotizaciones")) {
-                    vars.put("existenTresCotizaciones", count >= 3);
-                }
-            }
-            case "ut_selecciona_partida_ppto_cotizacion" -> {
-                if (!vars.containsKey("excedeONoExistePpto")) {
-                    vars.put("excedeONoExistePpto", false);
-                }
-            }
-            case "ut_autorizacion_especial_cotizacion" -> vars.put("aprobadoEspecialCotizacion", isApproved);
-            case "ut_autorizacion_jefe_cc_cotizacion",
-                 "ut_autorizacion_contraloria_cotizacion",
-                 "ut_autorizacion_direccion_cotizacion" -> vars.put("aprobadoCadenaCotizacion", isApproved);
-            default -> {
-            }
+        // Variables estándar agnósticas disponibles para cualquier BPMN corporativo
+        vars.put("approved", isApproved);
+        vars.put("lastAction", action.toUpperCase());
+        vars.put("lastTaskKey", taskDefinitionKey);
+        vars.put("lastPerformedBy", performedBy);
+
+        // Adaptador aislado de compatibilidad hacia atrás para EVALUACION_PROVEEDORES (Sprint 1)
+        if (legacyEvaluacionAdapter.supports(processDefinitionKey)) {
+            legacyEvaluacionAdapter.applyLegacyVariables(taskDefinitionKey, action, vars);
         }
     }
 
-    private List<String> determineAllowedActions(String taskDefinitionKey) {
-        if (taskDefinitionKey != null && taskDefinitionKey.startsWith("ut_autorizacion_")) {
+    private List<String> determineAllowedActions(String taskDefinitionKey, List<String> candidateGroups) {
+        boolean isApprovalByGroup = candidateGroups != null && candidateGroups.stream()
+                .anyMatch(g -> g != null && (g.contains("_AUT_") || g.contains("_VOBO_")));
+        boolean isApprovalByKey = taskDefinitionKey != null && taskDefinitionKey.startsWith("ut_autorizacion_");
+        if (isApprovalByGroup || isApprovalByKey) {
             return List.of("APPROVE", "REJECT", "RETURN");
         }
         return List.of("COMPLETE");
@@ -698,7 +940,7 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
                 .assignee(task.getAssignee())
                 .candidateGroups(candidateGroups)
                 .costCenterCode(link.getCostCenterCode())
-                .allowedActions(determineAllowedActions(task.getTaskDefinitionKey()))
+                .allowedActions(determineAllowedActions(task.getTaskDefinitionKey(), candidateGroups))
                 .processVariables(vars)
                 .createdAt(toLocalDateTime(task.getCreateTime()))
                 .build();
@@ -706,22 +948,144 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
 
     private void createNotificationsForTasks(WorkflowInstanceLink link, List<Task> tasks) {
         for (Task t : tasks) {
-            List<String> groups = getTaskCandidateGroups(t.getId());
-            String roleRecipient = groups.stream().filter(g -> g.startsWith("ROLE_")).findFirst().orElse("ROLE_SOLICITANTE");
-            WorkflowNotification notification = WorkflowNotification.builder()
-                    .applicationCode(link.getApplicationCode())
-                    .processInstanceId(link.getProcessInstanceId())
-                    .taskId(t.getId())
-                    .recipientUser(t.getAssignee())
-                    .recipientRole(roleRecipient)
-                    .costCenterCode(link.getCostCenterCode())
-                    .title("Nueva tarea pendiente: " + t.getName())
-                    .message("Folio/Referencia " + link.getBusinessKey() + " requiere atención en la actividad '" + t.getName() + "'.")
-                    .readFlag(false)
-                    .createdAt(LocalDateTime.now())
-                    .build();
-            notificationRepository.save(notification);
+            if (t.getAssignee() != null && !t.getAssignee().isBlank()) {
+                String dedupKey = link.getProcessInstanceId() + ":" + t.getId() + ":TASK_ASSIGNED:USER:" + t.getAssignee();
+                saveNotificationIfAbsent(WorkflowNotification.builder()
+                        .applicationCode(link.getApplicationCode())
+                        .processInstanceId(link.getProcessInstanceId())
+                        .taskId(t.getId())
+                        .recipientUser(t.getAssignee())
+                        .recipientRole(null)
+                        .costCenterCode(link.getCostCenterCode())
+                        .eventType("TASK_ASSIGNED")
+                        .dedupKey(dedupKey)
+                        .title("Nueva tarea pendiente: " + t.getName())
+                        .message("Folio/Referencia " + link.getBusinessKey() + " requiere atención en la actividad '" + t.getName() + "'.")
+                        .readFlag(false)
+                        .createdAt(LocalDateTime.now())
+                        .build());
+            } else {
+                List<String> groups = getTaskCandidateGroups(t.getId());
+                for (String group : groups) {
+                    if (group == null || group.isBlank()) {
+                        continue;
+                    }
+                    String cleanGroup = group.trim();
+                    String dedupKey = link.getProcessInstanceId() + ":" + t.getId() + ":TASK_ASSIGNED:ROLE:" + cleanGroup;
+                    saveNotificationIfAbsent(WorkflowNotification.builder()
+                            .applicationCode(link.getApplicationCode())
+                            .processInstanceId(link.getProcessInstanceId())
+                            .taskId(t.getId())
+                            .recipientUser(null)
+                            .recipientRole(cleanGroup)
+                            .costCenterCode(link.getCostCenterCode())
+                            .eventType("TASK_ASSIGNED")
+                            .dedupKey(dedupKey)
+                            .title("Nueva tarea pendiente: " + t.getName())
+                            .message("Folio/Referencia " + link.getBusinessKey() + " requiere atención en la actividad '" + t.getName() + "'.")
+                            .readFlag(false)
+                            .createdAt(LocalDateTime.now())
+                            .build());
+                }
+            }
         }
+    }
+
+    private void createLifecycleNotification(WorkflowInstanceLink link,
+                                             String taskId,
+                                             String eventType,
+                                             String recipientUser,
+                                             String title,
+                                             String message,
+                                             String dedupKey) {
+        if (recipientUser == null || recipientUser.isBlank()) {
+            return;
+        }
+        saveNotificationIfAbsent(WorkflowNotification.builder()
+                .applicationCode(link.getApplicationCode())
+                .processInstanceId(link.getProcessInstanceId())
+                .taskId(taskId)
+                .recipientUser(recipientUser)
+                .recipientRole(null)
+                .costCenterCode(link.getCostCenterCode())
+                .eventType(eventType)
+                .dedupKey(dedupKey)
+                .title(title)
+                .message(message)
+                .readFlag(false)
+                .createdAt(LocalDateTime.now())
+                .build());
+    }
+
+    private void saveNotificationIfAbsent(WorkflowNotification notification) {
+        // Participa en la transacción de negocio vigente (PROPAGATION_REQUIRED) para garantizar
+        // atomicidad completa con Flowable, workflow_instance_link y workflow_task_action_log.
+        if (notification.getDedupKey() != null && notificationRepository.existsByDedupKey(notification.getDedupKey())) {
+            return;
+        }
+        notificationRepository.save(notification);
+    }
+
+    private Set<String> buildMatchableRoles(Collection<String> rawRoles) {
+        Set<String> roles = new LinkedHashSet<>();
+        if (rawRoles != null) {
+            for (String r : rawRoles) {
+                if (r != null && !r.isBlank()) {
+                    String clean = r.trim();
+                    roles.add(clean);
+                    roles.add(clean.toUpperCase());
+                    if (clean.startsWith("ROLE_")) {
+                        roles.add(clean.substring("ROLE_".length()));
+                    } else if (!clean.startsWith("CC_")) {
+                        roles.add("ROLE_" + clean.toUpperCase());
+                    }
+                }
+            }
+        }
+        return roles;
+    }
+
+    private boolean isNotificationAccessibleToUser(WorkflowNotification n, String username, Set<String> matchableRoles) {
+        if (n.getRecipientUser() != null && !n.getRecipientUser().isBlank()) {
+            return n.getRecipientUser().equalsIgnoreCase(username);
+        }
+        return n.getRecipientRole() != null && matchableRoles.contains(n.getRecipientRole());
+    }
+
+    private WorkflowNotificationDTO toNotificationDTOForUser(WorkflowNotification n, Map<Long, LocalDateTime> readByUser) {
+        boolean isIndividualRead = n.getRecipientUser() != null && !n.getRecipientUser().isBlank() && Boolean.TRUE.equals(n.getReadFlag());
+        boolean isPerUserRead = readByUser.containsKey(n.getId());
+        boolean effectiveRead = isIndividualRead || isPerUserRead;
+        LocalDateTime effectiveReadAt = isPerUserRead ? readByUser.get(n.getId()) : (isIndividualRead ? n.getReadAt() : null);
+
+        return WorkflowNotificationDTO.builder()
+                .id(n.getId())
+                .applicationCode(n.getApplicationCode())
+                .processInstanceId(n.getProcessInstanceId())
+                .taskId(n.getTaskId())
+                .recipientUser(n.getRecipientUser())
+                .recipientRole(n.getRecipientRole())
+                .costCenterCode(n.getCostCenterCode())
+                .eventType(n.getEventType())
+                .title(n.getTitle())
+                .message(n.getMessage())
+                .readFlag(effectiveRead)
+                .readAt(effectiveReadAt)
+                .createdAt(n.getCreatedAt())
+                .build();
+    }
+
+    private <T> List<T> applyPagination(List<T> items, Integer page, Integer size) {
+        if (page == null || size == null || size <= 0) {
+            return items;
+        }
+        int safePage = Math.max(0, page);
+        int fromIndex = safePage * size;
+        if (fromIndex >= items.size()) {
+            return List.of();
+        }
+        int toIndex = Math.min(fromIndex + size, items.size());
+        return items.subList(fromIndex, toIndex);
     }
 
     private WorkflowAppRegistry validateApplication(String applicationCode) {
@@ -800,10 +1164,329 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
         }
     }
 
+    private String truncatePerformedRole(Set<String> normalizedRoles) {
+        if (normalizedRoles == null || normalizedRoles.isEmpty()) {
+            return null;
+        }
+        String joined = String.join(",", normalizedRoles);
+        return joined.length() <= 120 ? joined : joined.substring(0, 120);
+    }
+
     private LocalDateTime toLocalDateTime(Date date) {
         if (date == null) {
             return null;
         }
         return LocalDateTime.ofInstant(date.toInstant(), ZoneId.systemDefault());
+    }
+
+    // =========================================================================
+    // S02-09: Delegación temporal, reasignación administrativa, revocación y vencimiento
+    // =========================================================================
+
+    @Override
+    @Transactional
+    public WorkflowTaskDelegationDTO delegateTask(String taskId,
+                                                  DelegateWorkflowTaskRequest request,
+                                                  String username,
+                                                  Set<String> roles) {
+        Task task = taskService.createTaskQuery().taskId(taskId).singleResult();
+        if (task == null) {
+            throw new ResourceNotFoundException("Tarea no encontrada o ya completada: " + taskId);
+        }
+        enforceDelegationExpirationIfNeeded(task);
+        task = taskService.createTaskQuery().taskId(taskId).singleResult();
+
+        WorkflowInstanceLink link = instanceLinkRepository.findByProcessInstanceId(task.getProcessInstanceId())
+                .orElseThrow(() -> new ResourceNotFoundException("Instancia asociada no encontrada"));
+        WorkflowAppRegistry app = validateApplication(link.getApplicationCode());
+        authorizationService.assertCanAccessApplication(app);
+
+        List<String> candidateGroups = getTaskCandidateGroups(task.getId());
+        Set<String> normalizedRoles = normalizeAuthorities(roles, null);
+        boolean isAdmin = normalizedRoles.contains("ROLE_WORKFLOW_ADMIN") || normalizedRoles.contains("WORKFLOW_ADMIN");
+        if (!isAdmin && !canUserAccessTask(task, candidateGroups, username, normalizedRoles, link.getCostCenterCode(), null)) {
+            throw new AccessDeniedException("El usuario " + username + " no está autorizado para delegar la tarea " + task.getName());
+        }
+
+        if (request.getExpiresAt() != null && !request.getExpiresAt().isAfter(LocalDateTime.now())) {
+            throw new BusinessException("La fecha de vencimiento de la delegación debe ser futura");
+        }
+
+        String delegateUser = request.getDelegateUsername().trim();
+        if (delegateUser.equalsIgnoreCase(username)) {
+            throw new BusinessException("No es posible delegar una tarea a uno mismo");
+        }
+        // Regla 7: prohibir subdelegación de una tarea recibida por delegación
+        if (delegationRepository.findFirstByTaskIdAndStatusOrderByCreatedAtDesc(taskId, "ACTIVE")
+                .filter(d -> username != null && username.equalsIgnoreCase(d.getDelegatedTo()))
+                .isPresent()) {
+            throw new AccessDeniedException("No se permite subdelegar una tarea recibida por delegación");
+        }
+
+        boolean isApprovalTask = candidateGroups.stream().anyMatch(g -> g.contains("_AUT_") || g.contains("_VOBO_"))
+                || task.getTaskDefinitionKey().startsWith("ut_autorizacion_");
+        delegateIdentityValidationService.assertEligibleDelegatedTarget(
+                delegateUser, link.getRequestedBy(), isApprovalTask);
+
+        String originalOwner = (task.getOwner() != null && !task.getOwner().isBlank())
+                ? task.getOwner()
+                : (task.getAssignee() != null && !task.getAssignee().isBlank() ? task.getAssignee() : username);
+
+        delegationRepository.findFirstByTaskIdAndStatusOrderByCreatedAtDesc(taskId, "ACTIVE").ifPresent(prev -> {
+            prev.setStatus("REVOKED");
+            prev.setRevokedBy(username);
+            prev.setRevokedAt(LocalDateTime.now());
+            prev.setRevocationReason("Reemplazada por nueva delegación");
+            delegationRepository.save(prev);
+        });
+
+        taskService.setOwner(taskId, originalOwner);
+        taskService.delegateTask(taskId, delegateUser);
+
+        LocalDateTime now = LocalDateTime.now();
+        WorkflowTaskDelegation saved = delegationRepository.save(WorkflowTaskDelegation.builder()
+                .taskId(taskId)
+                .processInstanceId(link.getProcessInstanceId())
+                .processDefinitionKey(link.getProcessDefinitionKey())
+                .applicationCode(link.getApplicationCode())
+                .delegationType("DELEGATION")
+                .originalOwner(originalOwner)
+                .delegatedTo(delegateUser)
+                .authorizedBy(username)
+                .reason(request.getReason().trim())
+                .status("ACTIVE")
+                .startsAt(now)
+                .expiresAt(request.getExpiresAt())
+                .createdAt(now)
+                .build());
+
+        actionLogRepository.save(WorkflowTaskActionLog.builder()
+                .processInstanceId(link.getProcessInstanceId())
+                .taskId(taskId)
+                .taskDefinitionKey(task.getTaskDefinitionKey())
+                .taskName(task.getName())
+                .actionType("DELEGATE")
+                .performedBy(username)
+                .performedRole(truncatePerformedRole(normalizedRoles))
+                .comment("Delegada a " + delegateUser + " (titular: " + originalOwner + "): " + request.getReason().trim())
+                .idempotencyKey(taskId + ":DELEGATE:" + saved.getId())
+                .createdAt(now)
+                .build());
+
+        saveNotificationIfAbsent(WorkflowNotification.builder()
+                .applicationCode(link.getApplicationCode())
+                .processInstanceId(link.getProcessInstanceId())
+                .taskId(taskId)
+                .recipientUser(delegateUser)
+                .costCenterCode(link.getCostCenterCode())
+                .eventType("TASK_DELEGATED")
+                .dedupKey(link.getProcessInstanceId() + ":" + taskId + ":TASK_DELEGATED:" + saved.getId())
+                .title("Tarea delegada: " + task.getName())
+                .message("El usuario " + username + " delegó la tarea '" + task.getName() + "' (folio " + link.getBusinessKey() + "). Motivo: " + request.getReason().trim())
+                .readFlag(false)
+                .createdAt(now)
+                .build());
+
+        return toDelegationDTO(saved);
+    }
+
+    @Override
+    @Transactional
+    public WorkflowTaskDelegationDTO reassignTask(String taskId,
+                                                  ReassignWorkflowTaskRequest request,
+                                                  String username,
+                                                  Set<String> roles) {
+        Set<String> normalizedRoles = normalizeAuthorities(roles, null);
+        boolean isAdmin = normalizedRoles.contains("ROLE_WORKFLOW_ADMIN")
+                || normalizedRoles.contains("WORKFLOW_ADMIN")
+                || normalizedRoles.contains("ROLE_SERVICE")
+                || normalizedRoles.contains("WORKFLOW_SERVICE_INTERNAL");
+        if (!isAdmin) {
+            throw new AccessDeniedException("Solo un administrador autorizado puede ejecutar reasignaciones administrativas");
+        }
+
+        Task task = taskService.createTaskQuery().taskId(taskId).singleResult();
+        if (task == null) {
+            throw new ResourceNotFoundException("Tarea no encontrada o ya completada: " + taskId);
+        }
+
+        WorkflowInstanceLink link = instanceLinkRepository.findByProcessInstanceId(task.getProcessInstanceId())
+                .orElseThrow(() -> new ResourceNotFoundException("Instancia asociada no encontrada"));
+        WorkflowAppRegistry app = validateApplication(link.getApplicationCode());
+        authorizationService.assertCanAccessApplication(app);
+
+        List<String> candidateGroups = getTaskCandidateGroups(task.getId());
+        String newAssignee = request.getNewAssignee().trim();
+        boolean isApprovalTask = candidateGroups.stream().anyMatch(g -> g.contains("_AUT_") || g.contains("_VOBO_"))
+                || task.getTaskDefinitionKey().startsWith("ut_autorizacion_");
+        delegateIdentityValidationService.assertEligibleTargetUser(
+                newAssignee, link.getRequestedBy(), isApprovalTask, candidateGroups, request.getNewAssigneeAuthorities());
+
+        String previousAssignee = task.getAssignee();
+        LocalDateTime now = LocalDateTime.now();
+
+        delegationRepository.findFirstByTaskIdAndStatusOrderByCreatedAtDesc(taskId, "ACTIVE").ifPresent(prev -> {
+            prev.setStatus("REVOKED");
+            prev.setRevokedBy(username);
+            prev.setRevokedAt(now);
+            prev.setRevocationReason("Reemplazada por reasignación administrativa");
+            delegationRepository.save(prev);
+        });
+
+        if (task.getOwner() != null) {
+            taskService.setOwner(taskId, null);
+        }
+        taskService.setAssignee(taskId, newAssignee);
+
+        WorkflowTaskDelegation saved = delegationRepository.save(WorkflowTaskDelegation.builder()
+                .taskId(taskId)
+                .processInstanceId(link.getProcessInstanceId())
+                .processDefinitionKey(link.getProcessDefinitionKey())
+                .applicationCode(link.getApplicationCode())
+                .delegationType("REASSIGNMENT")
+                .originalOwner(previousAssignee)
+                .delegatedTo(newAssignee)
+                .authorizedBy(username)
+                .reason(request.getReason().trim())
+                .status("ACTIVE")
+                .startsAt(now)
+                .createdAt(now)
+                .build());
+
+        actionLogRepository.save(WorkflowTaskActionLog.builder()
+                .processInstanceId(link.getProcessInstanceId())
+                .taskId(taskId)
+                .taskDefinitionKey(task.getTaskDefinitionKey())
+                .taskName(task.getName())
+                .actionType("REASSIGN")
+                .performedBy(username)
+                .performedRole(truncatePerformedRole(normalizedRoles))
+                .comment("Reasignada de " + (previousAssignee != null ? previousAssignee : "SIN_ASIGNAR")
+                        + " a " + newAssignee + ": " + request.getReason().trim())
+                .idempotencyKey(taskId + ":REASSIGN:" + saved.getId())
+                .createdAt(now)
+                .build());
+
+        saveNotificationIfAbsent(WorkflowNotification.builder()
+                .applicationCode(link.getApplicationCode())
+                .processInstanceId(link.getProcessInstanceId())
+                .taskId(taskId)
+                .recipientUser(newAssignee)
+                .costCenterCode(link.getCostCenterCode())
+                .eventType("TASK_REASSIGNED")
+                .dedupKey(link.getProcessInstanceId() + ":" + taskId + ":TASK_REASSIGNED:" + saved.getId())
+                .title("Tarea reasignada: " + task.getName())
+                .message("El administrador " + username + " reasignó la tarea '" + task.getName() + "' (folio " + link.getBusinessKey() + "). Motivo: " + request.getReason().trim())
+                .readFlag(false)
+                .createdAt(now)
+                .build());
+
+        return toDelegationDTO(saved);
+    }
+
+    @Override
+    @Transactional
+    public WorkflowTaskDelegationDTO revokeDelegation(String taskId,
+                                                      RevokeDelegationRequest request,
+                                                      String username,
+                                                      Set<String> roles) {
+        Task task = taskService.createTaskQuery().taskId(taskId).singleResult();
+        if (task == null) {
+            throw new BusinessException("No se puede revocar la delegación porque la tarea ya fue completada o no está activa: " + taskId);
+        }
+
+        WorkflowInstanceLink link = instanceLinkRepository.findByProcessInstanceId(task.getProcessInstanceId())
+                .orElseThrow(() -> new ResourceNotFoundException("Instancia asociada no encontrada"));
+        WorkflowAppRegistry app = validateApplication(link.getApplicationCode());
+        authorizationService.assertCanAccessApplication(app);
+
+        WorkflowTaskDelegation active = delegationRepository.findFirstByTaskIdAndStatusOrderByCreatedAtDesc(taskId, "ACTIVE")
+                .orElseThrow(() -> new ResourceNotFoundException("No existe una delegación activa para la tarea " + taskId));
+
+        Set<String> normalizedRoles = normalizeAuthorities(roles, null);
+        boolean isAdmin = normalizedRoles.contains("ROLE_WORKFLOW_ADMIN") || normalizedRoles.contains("WORKFLOW_ADMIN");
+        boolean isOwnerOrAuthorizer = username != null
+                && (username.equalsIgnoreCase(active.getOriginalOwner()) || username.equalsIgnoreCase(active.getAuthorizedBy()));
+        if (!isAdmin && !isOwnerOrAuthorizer) {
+            throw new AccessDeniedException("El usuario " + username + " no está autorizado para revocar esta delegación");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        active.setStatus("REVOKED");
+        active.setRevokedBy(username);
+        active.setRevokedAt(now);
+        active.setRevocationReason(request.getReason().trim());
+        delegationRepository.save(active);
+
+        taskService.setAssignee(taskId, active.getOriginalOwner());
+        taskService.setOwner(taskId, null);
+
+        actionLogRepository.save(WorkflowTaskActionLog.builder()
+                .processInstanceId(link.getProcessInstanceId())
+                .taskId(taskId)
+                .taskDefinitionKey(task.getTaskDefinitionKey())
+                .taskName(task.getName())
+                .actionType("REVOKE_DELEGATION")
+                .performedBy(username)
+                .performedRole(truncatePerformedRole(normalizedRoles))
+                .comment("Delegación a " + active.getDelegatedTo() + " revocada: " + request.getReason().trim())
+                .idempotencyKey(taskId + ":REVOKE:" + active.getId())
+                .createdAt(now)
+                .build());
+
+        return toDelegationDTO(active);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<WorkflowTaskDelegationDTO> getTaskDelegations(String taskId) {
+        return delegationRepository.findByTaskIdOrderByCreatedAtDesc(taskId).stream()
+                .map(this::toDelegationDTO)
+                .toList();
+    }
+
+    private WorkflowTaskDelegation enforceDelegationExpirationIfNeeded(Task task) {
+        if (task == null) {
+            return null;
+        }
+        WorkflowTaskDelegation active = delegationRepository
+                .findFirstByTaskIdAndStatusOrderByCreatedAtDesc(task.getId(), "ACTIVE")
+                .orElse(null);
+        if (active != null && active.getExpiresAt() != null && active.getExpiresAt().isBefore(LocalDateTime.now())) {
+            TransactionTemplate txNew = new TransactionTemplate(transactionManager);
+            txNew.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            WorkflowTaskDelegation expired = txNew.execute(status -> {
+                WorkflowTaskDelegation managed = delegationRepository.findById(active.getId()).orElse(active);
+                managed.setStatus("EXPIRED");
+                delegationRepository.saveAndFlush(managed);
+                taskService.setAssignee(task.getId(), managed.getOriginalOwner());
+                taskService.setOwner(task.getId(), null);
+                return managed;
+            });
+            return expired;
+        }
+        return active;
+    }
+
+    private WorkflowTaskDelegationDTO toDelegationDTO(WorkflowTaskDelegation d) {
+        return WorkflowTaskDelegationDTO.builder()
+                .id(d.getId())
+                .taskId(d.getTaskId())
+                .processInstanceId(d.getProcessInstanceId())
+                .processDefinitionKey(d.getProcessDefinitionKey())
+                .applicationCode(d.getApplicationCode())
+                .delegationType(d.getDelegationType())
+                .originalOwner(d.getOriginalOwner())
+                .delegatedTo(d.getDelegatedTo())
+                .authorizedBy(d.getAuthorizedBy())
+                .reason(d.getReason())
+                .status(d.getStatus())
+                .startsAt(d.getStartsAt())
+                .expiresAt(d.getExpiresAt())
+                .revokedBy(d.getRevokedBy())
+                .revokedAt(d.getRevokedAt())
+                .revocationReason(d.getRevocationReason())
+                .createdAt(d.getCreatedAt())
+                .build();
     }
 }

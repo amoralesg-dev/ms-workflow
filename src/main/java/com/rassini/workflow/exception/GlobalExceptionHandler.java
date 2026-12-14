@@ -3,6 +3,8 @@ package com.rassini.workflow.exception;
 import com.rassini.workflow.security.CorrelationIdFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
+import org.flowable.common.engine.api.FlowableOptimisticLockingException;
+import org.flowable.common.engine.api.FlowableTaskAlreadyClaimedException;
 import org.slf4j.MDC;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
@@ -30,13 +32,23 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "Regla de negocio", ex.getMessage(), req.getRequestURI(), List.of());
     }
 
-    @ExceptionHandler({DuplicateActionException.class, OptimisticLockingFailureException.class})
+    @ExceptionHandler({
+            DuplicateActionException.class,
+            OptimisticLockingFailureException.class,
+            FlowableOptimisticLockingException.class,
+            FlowableTaskAlreadyClaimedException.class
+    })
     public ResponseEntity<ApiErrorResponse> handleConflict(RuntimeException ex, HttpServletRequest req) {
         return build(HttpStatus.CONFLICT, "Conflicto de concurrencia o idempotencia", ex.getMessage(), req.getRequestURI(), List.of());
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiErrorResponse> handleAccessDenied(AccessDeniedException ex, HttpServletRequest req) {
+        log.warn("Rechazo de seguridad HTTP {} {} {} - {}",
+                HttpStatus.FORBIDDEN.value(),
+                req.getMethod(),
+                req.getRequestURI(),
+                "Permisos insuficientes");
         return build(HttpStatus.FORBIDDEN, "Acceso denegado", ex.getMessage(), req.getRequestURI(), List.of());
     }
 

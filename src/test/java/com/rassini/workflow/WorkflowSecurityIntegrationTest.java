@@ -81,13 +81,13 @@ class WorkflowSecurityIntegrationTest {
     @org.springframework.beans.factory.annotation.Autowired
     private com.rassini.workflow.security.ServiceApiKeyAuthenticationFilter serviceApiKeyFilter;
 
-    @org.springframework.beans.factory.annotation.Value("${rassini.workflow.security.service-api-key:}")
+    @org.springframework.beans.factory.annotation.Value("${app.security.service-api-key:}")
     private String configuredServiceApiKey;
 
     @Test
     void serviceApiKeyFilterIgnoraHeadersActingYNoEscalaPrivilegios() throws Exception {
         org.springframework.mock.web.MockHttpServletRequest req = new org.springframework.mock.web.MockHttpServletRequest();
-        req.addHeader("X-Service-Api-Key", "test-key-123");
+        req.addHeader("X-Service-Api-Key", configuredServiceApiKey);
         req.addHeader("X-Acting-User", "super_admin_spoof");
         req.addHeader("X-Acting-Roles", "ROLE_ADMIN,POLIZA_DIRECTOR_FINANZAS");
         req.addHeader("X-Cost-Center", "9999");
@@ -97,14 +97,10 @@ class WorkflowSecurityIntegrationTest {
                 new org.springframework.mock.web.MockFilterChain());
 
         var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
-        if (configuredServiceApiKey != null && !configuredServiceApiKey.isBlank()) {
-            org.junit.jupiter.api.Assertions.assertNotNull(auth);
-            org.junit.jupiter.api.Assertions.assertEquals("SYSTEM_SERVICE", auth.getName());
-            org.junit.jupiter.api.Assertions.assertTrue(auth.getAuthorities().stream()
-                    .noneMatch(a -> a.getAuthority().contains("ADMIN") || a.getAuthority().contains("DIRECTOR") || a.getAuthority().startsWith("CC_")));
-        } else {
-            org.junit.jupiter.api.Assertions.assertNull(auth);
-        }
+        org.junit.jupiter.api.Assertions.assertNotNull(auth);
+        org.junit.jupiter.api.Assertions.assertEquals("SYSTEM_SERVICE", auth.getName());
+        org.junit.jupiter.api.Assertions.assertTrue(auth.getAuthorities().stream()
+                .noneMatch(a -> a.getAuthority().contains("ADMIN") || a.getAuthority().contains("DIRECTOR") || a.getAuthority().startsWith("CC_")));
         org.springframework.security.core.context.SecurityContextHolder.clearContext();
     }
 
@@ -114,5 +110,130 @@ class WorkflowSecurityIntegrationTest {
         var chDefs = workflowService.listDefinitions("CAPITAL_HUMANO");
         org.junit.jupiter.api.Assertions.assertFalse(polizaDefs.isEmpty());
         org.junit.jupiter.api.Assertions.assertTrue(chDefs.isEmpty());
+    }
+
+    // =========================================================================
+    // PRUEBAS S02-04: PROTECCIÓN IDOR, AISLAMIENTO POR APPLICATION_CODE Y TAREAS
+    // =========================================================================
+
+    @Test
+    void accesoAutorizadoAInstanciaHistorialDiagramaXmlYTarea() throws Exception {
+        WorkflowInstanceDTO instance = startTestInstance("REQ-S0204-OK", "9101", "solicitante.ok");
+        String pid = instance.getProcessInstanceId();
+        String taskId = instance.getActiveTasks().get(0).getTaskId();
+
+        var jwtAutorizado = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt()
+                .jwt(j -> j.subject("solicitante.ok"))
+                .authorities(
+                        new org.springframework.security.core.authority.SimpleGrantedAuthority("WORKFLOW_INSTANCIA_VER"),
+                        new org.springframework.security.core.authority.SimpleGrantedAuthority("WORKFLOW_TAREA_VER"),
+                        new org.springframework.security.core.authority.SimpleGrantedAuthority("POLIZA_EV_REQUISICION_CREAR"));
+
+        mockMvc.perform(get("/api/v1/workflows/instances/{id}", pid).with(jwtAutorizado))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/workflows/instances/{id}/history", pid).with(jwtAutorizado))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/workflows/instances/{id}/diagram", pid).with(jwtAutorizado))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/workflows/instances/{id}/xml", pid).with(jwtAutorizado))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/workflows/tasks/{id}", taskId).with(jwtAutorizado))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void usuarioDeOtraAplicacionNoPuedeAccederAInstanciaHistorialDiagramaNiXml() throws Exception {
+        WorkflowInstanceDTO instance = startTestInstance("REQ-S0204-IDOR", "9102", "solicitante.poliza");
+        String pid = instance.getProcessInstanceId();
+
+        // Usuario perteneciente a CAPITAL_HUMANO (prefijo CH_) con permiso genérico WORKFLOW_INSTANCIA_VER
+        var jwtOtraApp = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt()
+                .jwt(j -> j.subject("usuario.ch"))
+                .authorities(
+                        new org.springframework.security.core.authority.SimpleGrantedAuthority("WORKFLOW_INSTANCIA_VER"),
+                        new org.springframework.security.core.authority.SimpleGrantedAuthority("CH_VACACIONES_VER"));
+
+        mockMvc.perform(get("/api/v1/workflows/instances/{id}", pid).with(jwtOtraApp))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/workflows/instances/{id}/history", pid).with(jwtOtraApp))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/workflows/instances/{id}/diagram", pid).with(jwtOtraApp))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/workflows/instances/{id}/xml", pid).with(jwtOtraApp))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/workflows/instances")
+                        .param("applicationCode", "POLIZA_ELECTRONICA")
+                        .with(jwtOtraApp))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/workflows/definitions")
+                        .param("applicationCode", "POLIZA_ELECTRONICA")
+                        .with(jwtOtraApp))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void usuarioNoAsignadoNoPuedeVerNiCompletarTareaDeOtroUsuario() throws Exception {
+        WorkflowInstanceDTO instance = startTestInstance("REQ-S0204-TASK", "9103", "solicitante.dueno");
+        String taskId = instance.getActiveTasks().get(0).getTaskId();
+
+        // Otro usuario de la misma aplicación pero NO es el assignee de la tarea
+        var jwtOtroUsuario = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt()
+                .jwt(j -> j.subject("otro.usuario"))
+                .authorities(
+                        new org.springframework.security.core.authority.SimpleGrantedAuthority("WORKFLOW_TAREA_VER"),
+                        new org.springframework.security.core.authority.SimpleGrantedAuthority("WORKFLOW_TAREA_COMPLETAR"),
+                        new org.springframework.security.core.authority.SimpleGrantedAuthority("POLIZA_EV_REQUISICION_CREAR"));
+
+        mockMvc.perform(get("/api/v1/workflows/tasks/{id}", taskId).with(jwtOtroUsuario))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/api/v1/workflows/tasks/{id}/complete", taskId)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"COMPLETE\",\"comment\":\"Intento indebido\"}")
+                        .with(jwtOtroUsuario))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void jwtSinPermisosRequeridosRecibe403() throws Exception {
+        var jwtSinPermisos = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt()
+                .jwt(j -> j.subject("usuario.basico"))
+                .authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_USER"));
+
+        mockMvc.perform(get("/api/v1/workflows/definitions").with(jwtSinPermisos))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/workflows/tasks/my-tasks").with(jwtSinPermisos))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void workflowAdminCorporativoPuedeConsultarInstanciaYHistorial() throws Exception {
+        WorkflowInstanceDTO instance = startTestInstance("REQ-S0204-ADMIN", "9104", "solicitante.admin");
+        String pid = instance.getProcessInstanceId();
+
+        var jwtAdmin = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt()
+                .jwt(j -> j.subject("corp.wf.admin"))
+                .authorities(
+                        new org.springframework.security.core.authority.SimpleGrantedAuthority("WORKFLOW_INSTANCIA_VER"),
+                        new org.springframework.security.core.authority.SimpleGrantedAuthority("WORKFLOW_ADMIN"));
+
+        mockMvc.perform(get("/api/v1/workflows/instances/{id}", pid).with(jwtAdmin))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/workflows/instances/{id}/history", pid).with(jwtAdmin))
+                .andExpect(status().isOk());
+    }
+
+    private WorkflowInstanceDTO startTestInstance(String businessKey, String entityId, String requestedBy) {
+        return workflowService.startInstance(
+                StartWorkflowInstanceRequest.builder()
+                        .applicationCode("POLIZA_ELECTRONICA")
+                        .processDefinitionKey("EVALUACION_PROVEEDORES")
+                        .businessKey(businessKey)
+                        .businessEntityType("REQUISICION")
+                        .businessEntityId(entityId)
+                        .costCenterCode("9079")
+                        .build(),
+                requestedBy);
     }
 }

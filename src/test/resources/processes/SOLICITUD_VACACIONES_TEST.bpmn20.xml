@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:flowable="http://flowable.org/bpmn"
+             xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+             xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC"
+             xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI"
+             targetNamespace="http://www.rassini.com/bpmn/synthetic-test">
+
+    <process id="SOLICITUD_VACACIONES_TEST" name="Solicitud de Vacaciones (Sintetico S02-06)" isExecutable="true">
+        <startEvent id="start_vac" name="Inicio Solicitud"/>
+
+        <userTask id="ut_captura_solicitud"
+                  name="Captura o Correccion de Solicitud"
+                  flowable:assignee="${requestedBy}"
+                  flowable:candidateGroups="SYN_VAC_SOLICITANTE"/>
+
+        <userTask id="ut_aprobacion_jefe"
+                  name="Aprobacion de Jefe Inmediato"
+                  flowable:candidateGroups="SYN_VAC_AUT_JEFE"/>
+
+        <exclusiveGateway id="gw_decision_jefe" name="Decision Aprobador"/>
+
+        <endEvent id="end_aprobado" name="Solicitud Aprobada"/>
+        <endEvent id="end_rechazado" name="Solicitud Rechazada"/>
+
+        <sequenceFlow id="sf_start_captura" sourceRef="start_vac" targetRef="ut_captura_solicitud"/>
+        <sequenceFlow id="sf_captura_aprobacion" sourceRef="ut_captura_solicitud" targetRef="ut_aprobacion_jefe"/>
+        <sequenceFlow id="sf_aprobacion_gw" sourceRef="ut_aprobacion_jefe" targetRef="gw_decision_jefe"/>
+
+        <sequenceFlow id="sf_approve" name="APPROVE" sourceRef="gw_decision_jefe" targetRef="end_aprobado">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${approved == true && lastAction == 'APPROVE'}]]></conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="sf_reject" name="REJECT" sourceRef="gw_decision_jefe" targetRef="end_rechazado">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${approved == false && lastAction == 'REJECT'}]]></conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="sf_return" name="RETURN" sourceRef="gw_decision_jefe" targetRef="ut_captura_solicitud">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${approved == false && lastAction == 'RETURN'}]]></conditionExpression>
+        </sequenceFlow>
+    </process>
+
+    <bpmndi:BPMNDiagram id="BPMNDiagram_SOLICITUD_VACACIONES_TEST">
+        <bpmndi:BPMNPlane id="BPMNPlane_SOLICITUD_VACACIONES_TEST" bpmnElement="SOLICITUD_VACACIONES_TEST">
+            <bpmndi:BPMNShape id="shape_start_vac" bpmnElement="start_vac">
+                <omgdc:Bounds x="80" y="160" width="36" height="36"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="shape_ut_captura_solicitud" bpmnElement="ut_captura_solicitud">
+                <omgdc:Bounds x="170" y="138" width="140" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="shape_ut_aprobacion_jefe" bpmnElement="ut_aprobacion_jefe">
+                <omgdc:Bounds x="370" y="138" width="140" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="shape_gw_decision_jefe" bpmnElement="gw_decision_jefe" isMarkerVisible="true">
+                <omgdc:Bounds x="570" y="153" width="50" height="50"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="shape_end_aprobado" bpmnElement="end_aprobado">
+                <omgdc:Bounds x="690" y="80" width="36" height="36"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="shape_end_rechazado" bpmnElement="end_rechazado">
+                <omgdc:Bounds x="690" y="230" width="36" height="36"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNEdge id="edge_sf_start_captura" bpmnElement="sf_start_captura">
+                <omgdi:waypoint x="116" y="178"/>
+                <omgdi:waypoint x="170" y="178"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="edge_sf_captura_aprobacion" bpmnElement="sf_captura_aprobacion">
+                <omgdi:waypoint x="310" y="178"/>
+                <omgdi:waypoint x="370" y="178"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="edge_sf_aprobacion_gw" bpmnElement="sf_aprobacion_gw">
+                <omgdi:waypoint x="510" y="178"/>
+                <omgdi:waypoint x="570" y="178"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="edge_sf_approve" bpmnElement="sf_approve">
+                <omgdi:waypoint x="595" y="153"/>
+                <omgdi:waypoint x="595" y="98"/>
+                <omgdi:waypoint x="690" y="98"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="edge_sf_reject" bpmnElement="sf_reject">
+                <omgdi:waypoint x="595" y="203"/>
+                <omgdi:waypoint x="595" y="248"/>
+                <omgdi:waypoint x="690" y="248"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="edge_sf_return" bpmnElement="sf_return">
+                <omgdi:waypoint x="595" y="203"/>
+                <omgdi:waypoint x="595" y="290"/>
+                <omgdi:waypoint x="240" y="290"/>
+                <omgdi:waypoint x="240" y="218"/>
+            </bpmndi:BPMNEdge>
+        </bpmndi:BPMNPlane>
+    </bpmndi:BPMNDiagram>
+</definitions>

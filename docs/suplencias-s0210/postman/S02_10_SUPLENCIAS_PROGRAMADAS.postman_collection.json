@@ -1,0 +1,91 @@
+{
+  "info": {
+    "_postman_id": "cccccccc-cccc-4ccc-8ccc-cccccccccc01",
+    "name": "S02-10 Suplencias Programadas (ms-workflow)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Crear Suplencia Programada (Aprobador normal, sin WORKFLOW_ADMIN)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{titular_token}}", "type": "text" },
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"substituteUsername\": \"s2_suplente_cc\",\n  \"startsAt\": \"2026-12-20T09:00:00\",\n  \"endsAt\": \"2026-12-25T18:00:00\",\n  \"reason\": \"Vacaciones programadas\",\n  \"applicationCode\": \"POLIZA_ELECTRONICA\",\n  \"processDefinitionKey\": \"DEMO_SOLICITUD_DOS_PASOS\",\n  \"includePendingTasks\": false\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{workflow_base_url}}/api/v1/workflows/substitutions",
+          "host": ["{{workflow_base_url}}"],
+          "path": ["api", "v1", "workflows", "substitutions"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "2. Consultar Mis Suplencias",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{titular_token}}", "type": "text" }],
+        "url": {
+          "raw": "{{workflow_base_url}}/api/v1/workflows/substitutions/my",
+          "host": ["{{workflow_base_url}}"],
+          "path": ["api", "v1", "workflows", "substitutions", "my"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "3. Consultar Suplencia Vigente",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{titular_token}}", "type": "text" }],
+        "url": {
+          "raw": "{{workflow_base_url}}/api/v1/workflows/substitutions/my/active?applicationCode=POLIZA_ELECTRONICA",
+          "host": ["{{workflow_base_url}}"],
+          "path": ["api", "v1", "workflows", "substitutions", "my", "active"],
+          "query": [{ "key": "applicationCode", "value": "POLIZA_ELECTRONICA" }]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "4. Cancelar Suplencia Anticipadamente",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{titular_token}}", "type": "text" },
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Cancelada anticipadamente por el titular\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{workflow_base_url}}/api/v1/workflows/substitutions/{{substitution_id}}/cancel",
+          "host": ["{{workflow_base_url}}"],
+          "path": ["api", "v1", "workflows", "substitutions", "{{substitution_id}}", "cancel"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "5. Consultar Tareas Recibidas por Suplencia (Sustituto)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{delegado_token}}", "type": "text" }],
+        "url": {
+          "raw": "{{workflow_base_url}}/api/v1/workflows/substitutions/received-tasks",
+          "host": ["{{workflow_base_url}}"],
+          "path": ["api", "v1", "workflows", "substitutions", "received-tasks"]
+        }
+      },
+      "response": []
+    }
+  ]
+}

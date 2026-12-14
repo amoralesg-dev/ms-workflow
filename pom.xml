@@ -122,7 +122,6 @@
 
     <build>
         <finalName>ms-workflow</finalName>
-        <directory>${java.io.tmpdir}/rassini-build/ms-workflow</directory>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

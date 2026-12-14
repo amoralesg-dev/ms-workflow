@@ -52,6 +52,15 @@ public class WorkflowNotification {
     @Column(name = "read_flag", nullable = false)
     private Boolean readFlag;
 
+    @Column(name = "event_type", nullable = false, length = 40)
+    private String eventType;
+
+    @Column(name = "dedup_key", unique = true, length = 200)
+    private String dedupKey;
+
+    @Column(name = "read_at")
+    private LocalDateTime readAt;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 }

@@ -1,0 +1,677 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:flowable="http://flowable.org/bpmn"
+             xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+             xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC"
+             xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI"
+             targetNamespace="http://www.rassini.com/bpmn/poliza">
+
+    <process id="EVALUACION_PROVEEDORES" name="Evaluación de Proveedores" isExecutable="true">
+
+        <!-- 1. INICIO -->
+        <startEvent id="start_evaluacion_proveedores" name="Inicio Evaluación de Proveedores"/>
+
+        <!-- 2. IDENTIFICA NECESIDAD (Carril Solicitante) -->
+        <userTask id="ut_identifica_necesidad"
+                  name="Identifica Necesidad"
+                  flowable:assignee="${requestedBy}"
+                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
+            <documentation>Carril Solicitante: Identificación de la necesidad operativa o técnica.</documentation>
+        </userTask>
+
+        <!-- 3. DEFINE ALCANCE (Carril Solicitante) -->
+        <userTask id="ut_define_alcance"
+                  name="Define Alcance"
+                  flowable:assignee="${requestedBy}"
+                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
+            <documentation>Carril Solicitante: Definición de especificaciones y alcance.</documentation>
+        </userTask>
+
+        <!-- 4. CREA REQUISICIÓN (Carril Solicitante - Conector A) -->
+        <userTask id="ut_crea_requisicion"
+                  name="Crea Requisición"
+                  flowable:assignee="${requestedBy}"
+                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
+            <documentation>Carril Solicitante: Formalización de la requisición y enlace a conector A.</documentation>
+        </userTask>
+
+        <!-- 5. CREA REGISTRO EN CC ASIGNADO A USUARIO (Carril Portal Proveedores) -->
+        <serviceTask id="st_crea_registro_cc"
+                     name="Crea Registro en CC asignado a Usuario"
+                     flowable:delegateExpression="${workflowAutoStepDelegate}">
+            <documentation>Carril Portal Proveedores: Asigna el registro al Centro de Costos del usuario.</documentation>
+        </serviceTask>
+
+        <!-- 6. COMPUERTA: ¿EXISTE CONTRATO? -->
+        <exclusiveGateway id="gw_existe_contrato" name="¿Existe Contrato?"/>
+
+        <!-- =========================================================================
+             RUTA A: EXISTE CONTRATO = YES
+             ========================================================================= -->
+
+        <!-- 7. EXTRAE INFORMACIÓN DE CONTRATO (Precio, Condiciones Comerciales, Días Crédito, Monto IVA) -->
+        <serviceTask id="st_extrae_info_contrato"
+                     name="Extrae información de Contrato"
+                     flowable:delegateExpression="${workflowAutoStepDelegate}">
+            <documentation>Carril Solicitante: Extracción automática (Precio, Condiciones Comerciales, Días Crédito, Monto IVA).</documentation>
+        </serviceTask>
+
+        <!-- 8. SELECCIONA PARTIDA DE PPTO (Ruta Contrato) -->
+        <userTask id="ut_selecciona_partida_ppto_contrato"
+                  name="Selecciona Partida de PPTO"
+                  flowable:assignee="${requestedBy}"
+                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
+            <documentation>Carril Solicitante: Selección inicial de partida presupuestal para contrato.</documentation>
+        </userTask>
+
+        <!-- 9. SELECCIONA O CREA PARTIDA DE PPTO (Ruta Contrato) -->
+        <userTask id="ut_selecciona_crea_partida_ppto"
+                  name="Selecciona o Crea Partida de PPTO"
+                  flowable:assignee="${requestedBy}"
+                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
+            <documentation>Carril Solicitante: Confirmación o creación de partida de presupuesto y validación de monto.</documentation>
+        </userTask>
+
+        <!-- 10. COMPUERTA: ¿EXCEDE PPTO? (Ruta Contrato) -->
+        <exclusiveGateway id="gw_excede_ppto_contrato" name="¿Excede PPTO?"/>
+
+        <!-- 11. AUTORIZACIÓN ESPECIAL (Ruta Contrato) -->
+        <userTask id="ut_autorizacion_especial_contrato"
+                  name="Autorización Especial (Contrato)"
+                  flowable:candidateGroups="POLIZA_EV_AUT_ESPECIAL">
+            <documentation>Carril Solicitante: Autorización especial cuando el contrato excede presupuesto.</documentation>
+        </userTask>
+
+        <!-- 12. COMPUERTA: ¿APROBADO? (Autorización Especial Ruta Contrato) -->
+        <exclusiveGateway id="gw_aprobado_especial_contrato" name="¿Aprobado Especial Contrato?"/>
+
+        <!-- 13. AUTORIZACIÓN JEFE CC (Ruta Contrato) -->
+        <userTask id="ut_autorizacion_jefe_cc_contrato"
+                  name="Autorización Jefe CC (Contrato)"
+                  flowable:candidateGroups="POLIZA_EV_AUT_JEFE_CC">
+            <documentation>Carril Solicitante: Autorización del Jefe de Centro de Costos.</documentation>
+        </userTask>
+
+        <exclusiveGateway id="gw_decision_jefe_cc_contrato" name="Decisión Jefe CC Contrato"/>
+
+        <!-- 14. AUTORIZACIÓN CONTRALORÍA (Ruta Contrato) -->
+        <userTask id="ut_autorizacion_contraloria_contrato"
+                  name="Autorización Contraloría (Contrato)"
+                  flowable:candidateGroups="POLIZA_EV_AUT_CONTRALORIA">
+            <documentation>Carril Solicitante: Autorización de Contraloría para contrato.</documentation>
+        </userTask>
+
+        <exclusiveGateway id="gw_decision_contraloria_contrato" name="Decisión Contraloría Contrato"/>
+
+        <!-- 15. FIN RUTA CONTRATO -->
+        <endEvent id="end_proceso_contrato" name="Fin Evaluación por Contrato"/>
+
+        <!-- =========================================================================
+             RUTA B: EXISTE CONTRATO = NO (FLUJO DE COTIZACIONES)
+             ========================================================================= -->
+
+        <!-- 16. IDENTIFICA PROVEEDORES POTENCIALES -->
+        <userTask id="ut_identifica_proveedores"
+                  name="Identifica Proveedores Potenciales"
+                  flowable:assignee="${requestedBy}"
+                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
+            <documentation>Carril Solicitante: Identificación de proveedores candidatos a cotizar.</documentation>
+        </userTask>
+
+        <!-- 17. SOLICITA COTIZACIONES -->
+        <userTask id="ut_solicita_cotizaciones"
+                  name="Solicita Cotizaciones"
+                  flowable:assignee="${requestedBy}"
+                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
+            <documentation>Carril Solicitante: Envío de solicitudes de cotización a proveedores potenciales.</documentation>
+        </userTask>
+
+        <!-- 18. CARGA COTIZACIONES -->
+        <userTask id="ut_carga_cotizaciones"
+                  name="Carga Cotizaciones"
+                  flowable:assignee="${requestedBy}"
+                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
+            <documentation>Carril Solicitante: Carga de archivos PDF de cotizaciones recibidas.</documentation>
+        </userTask>
+
+        <!-- 19. COMPUERTA: ¿EXISTEN 3 COTIZACIONES? -->
+        <exclusiveGateway id="gw_existen_3_cotizaciones" name="¿Existen 3 cotizaciones?"/>
+
+        <!-- 20. GENERA JUSTIFICACIÓN EXCEPCIÓN (< 3 cotizaciones) -->
+        <userTask id="ut_genera_justificacion_excepcion"
+                  name="Genera Justificación Excepción"
+                  flowable:assignee="${requestedBy}"
+                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
+            <documentation>Carril Portal Proveedores: Captura de justificación de excepción cuando existen menos de 3 cotizaciones.</documentation>
+        </userTask>
+
+        <!-- 21. EXTRAE INFORMACIÓN DE COTIZACIÓN (RFC, Precio, Tiempo de Entrega, Condiciones Comerciales, Días Crédito, Monto IVA, Cumplimiento Fiscal y Legal) -->
+        <serviceTask id="st_extrae_info_cotizacion"
+                     name="Extrae información de Cotización"
+                     flowable:delegateExpression="${workflowAutoStepDelegate}">
+            <documentation>Carril Portal Proveedores: Extracción mediante OpenAI de RFC, Precio, Tiempo de Entrega, Condiciones Comerciales, Días Crédito, Monto IVA y Cumplimiento Fiscal y Legal.</documentation>
+        </serviceTask>
+
+        <!-- 22. COMPLETA DATOS (Calidad Técnica, Capacidad Operativa, Experiencia, Garantía) -->
+        <userTask id="ut_completa_datos_evaluacion"
+                  name="Completa Datos (Evaluación Técnica)"
+                  flowable:assignee="${requestedBy}"
+                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
+            <documentation>Carril Solicitante: Evaluación de Calidad Técnica, Capacidad Operativa, Experiencia y Garantía.</documentation>
+        </userTask>
+
+        <!-- 23. GENERA MATRIZ COMPARATIVA -->
+        <serviceTask id="st_genera_matriz_comparativa"
+                     name="Genera Matriz Comparativa"
+                     flowable:delegateExpression="${workflowAutoStepDelegate}">
+            <documentation>Carril Portal Proveedores: Generación automática de la matriz comparativa económica y técnica.</documentation>
+        </serviceTask>
+
+        <!-- 24. SELECCIONA PARTIDA DE PPTO (Ruta Cotizaciones) -->
+        <userTask id="ut_selecciona_partida_ppto_cotizacion"
+                  name="Selecciona Partida de PPTO (Cotizaciones)"
+                  flowable:assignee="${requestedBy}"
+                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
+            <documentation>Carril Solicitante: Vinculación de partida presupuestal y validación de suficiencia.</documentation>
+        </userTask>
+
+        <!-- 25. COMPUERTA: ¿EXCEDE O NO EXISTE PPTO? -->
+        <exclusiveGateway id="gw_excede_no_existe_ppto" name="¿Excede o NO existe PPTO?"/>
+
+        <!-- 26. AUTORIZACIÓN ESPECIAL (Ruta Cotizaciones) -->
+        <userTask id="ut_autorizacion_especial_cotizacion"
+                  name="Autorización Especial (Cotizaciones)"
+                  flowable:candidateGroups="POLIZA_EV_AUT_ESPECIAL">
+            <documentation>Carril Portal Proveedores: Autorización especial cuando excede o no existe presupuesto.</documentation>
+        </userTask>
+
+        <!-- 27. COMPUERTA: ¿APROBADO? (Autorización Especial Ruta Cotizaciones) -->
+        <exclusiveGateway id="gw_aprobado_especial_cotizacion" name="¿Aprobado Especial Cotizaciones?"/>
+
+        <!-- 28. AUTORIZACIÓN JEFE CC (Ruta Cotizaciones) -->
+        <userTask id="ut_autorizacion_jefe_cc_cotizacion"
+                  name="Autorización Jefe CC"
+                  flowable:candidateGroups="POLIZA_EV_AUT_JEFE_CC">
+            <documentation>Carril Portal Proveedores: Autorización nivel 1 por Jefe de Centro de Costos.</documentation>
+        </userTask>
+
+        <exclusiveGateway id="gw_decision_jefe_cc_cotizacion" name="Decisión Jefe CC Cotización"/>
+
+        <!-- 29. AUTORIZACIÓN CONTRALORÍA (Ruta Cotizaciones) -->
+        <userTask id="ut_autorizacion_contraloria_cotizacion"
+                  name="Autorización Contraloría"
+                  flowable:candidateGroups="POLIZA_EV_AUT_CONTRALORIA">
+            <documentation>Carril Portal Proveedores: Autorización nivel 2 por Contraloría.</documentation>
+        </userTask>
+
+        <exclusiveGateway id="gw_decision_contraloria_cotizacion" name="Decisión Contraloría Cotización"/>
+
+        <!-- 30. AUTORIZACIÓN DIRECCIÓN (Ruta Cotizaciones) -->
+        <userTask id="ut_autorizacion_direccion_cotizacion"
+                  name="Autorización Dirección"
+                  flowable:candidateGroups="POLIZA_EV_AUT_DIRECCION">
+            <documentation>Carril Portal Proveedores: Autorización nivel 3 por Dirección.</documentation>
+        </userTask>
+
+        <!-- 31. COMPUERTA DE APROBACIÓN DE CADENA (Yes / No) -->
+        <exclusiveGateway id="gw_aprobado_cotizaciones" name="¿Aprobado Cadena Autorización?"/>
+
+        <!-- 32. GENERA FORMATO JUSTIFICACIÓN DE PROVEEDOR (PDF) -->
+        <serviceTask id="st_genera_formato_justificacion_pdf"
+                     name="Genera Formato Justificación de Proveedor"
+                     flowable:delegateExpression="${workflowAutoStepDelegate}">
+            <documentation>Carril Portal Proveedores: Genera el documento PDF de Justificación de Selección de Proveedor.</documentation>
+        </serviceTask>
+
+        <!-- 33. FIN EVALUACIÓN DE PROVEEDORES -->
+        <endEvent id="end_evaluacion_proveedores" name="Fin Evaluación de Proveedores"/>
+
+        <!-- =========================================================================
+             FLUJOS DE SECUENCIA (SEQUENCE FLOWS)
+             ========================================================================= -->
+        <sequenceFlow id="flow_start_to_necesidad" sourceRef="start_evaluacion_proveedores" targetRef="ut_identifica_necesidad"/>
+        <sequenceFlow id="flow_necesidad_to_alcance" sourceRef="ut_identifica_necesidad" targetRef="ut_define_alcance"/>
+        <sequenceFlow id="flow_alcance_to_requisicion" sourceRef="ut_define_alcance" targetRef="ut_crea_requisicion"/>
+        <sequenceFlow id="flow_requisicion_to_registro_cc" sourceRef="ut_crea_requisicion" targetRef="st_crea_registro_cc"/>
+        <sequenceFlow id="flow_registro_cc_to_gw_contrato" sourceRef="st_crea_registro_cc" targetRef="gw_existe_contrato"/>
+
+        <!-- Bifurcación ¿Existe Contrato? -->
+        <sequenceFlow id="flow_contrato_yes" name="Yes" sourceRef="gw_existe_contrato" targetRef="st_extrae_info_contrato">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${existeContrato == true}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_contrato_no" name="No" sourceRef="gw_existe_contrato" targetRef="ut_identifica_proveedores">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${existeContrato == false}]]></conditionExpression>
+        </sequenceFlow>
+
+        <!-- Secuencias Ruta A (Contrato) -->
+        <sequenceFlow id="flow_extrae_contrato_to_sel_ppto" sourceRef="st_extrae_info_contrato" targetRef="ut_selecciona_partida_ppto_contrato"/>
+        <sequenceFlow id="flow_sel_ppto_to_sel_crea_ppto" sourceRef="ut_selecciona_partida_ppto_contrato" targetRef="ut_selecciona_crea_partida_ppto"/>
+        <sequenceFlow id="flow_sel_crea_ppto_to_gw_excede" sourceRef="ut_selecciona_crea_partida_ppto" targetRef="gw_excede_ppto_contrato"/>
+
+        <sequenceFlow id="flow_excede_contrato_yes" name="Yes" sourceRef="gw_excede_ppto_contrato" targetRef="ut_autorizacion_especial_contrato">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${excedePpto == true}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_excede_contrato_no" name="No" sourceRef="gw_excede_ppto_contrato" targetRef="ut_autorizacion_jefe_cc_contrato">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${excedePpto == false}]]></conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="flow_aut_esp_contrato_to_gw" sourceRef="ut_autorizacion_especial_contrato" targetRef="gw_aprobado_especial_contrato"/>
+        <sequenceFlow id="flow_aprob_esp_contrato_yes" name="Yes" sourceRef="gw_aprobado_especial_contrato" targetRef="ut_autorizacion_jefe_cc_contrato">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoEspecialContrato == true}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_aprob_esp_contrato_no" name="No" sourceRef="gw_aprobado_especial_contrato" targetRef="ut_identifica_necesidad">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoEspecialContrato == false}]]></conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="flow_jefe_cc_contrato_to_gw" sourceRef="ut_autorizacion_jefe_cc_contrato" targetRef="gw_decision_jefe_cc_contrato"/>
+        <sequenceFlow id="flow_jefe_cc_contrato_yes" name="Yes" sourceRef="gw_decision_jefe_cc_contrato" targetRef="ut_autorizacion_contraloria_contrato">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoJefeCcContrato == true}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_jefe_cc_contrato_no" name="No" sourceRef="gw_decision_jefe_cc_contrato" targetRef="ut_selecciona_crea_partida_ppto">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoJefeCcContrato == false}]]></conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="flow_contraloria_contrato_to_gw" sourceRef="ut_autorizacion_contraloria_contrato" targetRef="gw_decision_contraloria_contrato"/>
+        <sequenceFlow id="flow_contraloria_contrato_yes" name="Yes" sourceRef="gw_decision_contraloria_contrato" targetRef="end_proceso_contrato">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoContraloriaContrato == true}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_contraloria_contrato_no" name="No" sourceRef="gw_decision_contraloria_contrato" targetRef="ut_autorizacion_jefe_cc_contrato">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoContraloriaContrato == false}]]></conditionExpression>
+        </sequenceFlow>
+
+        <!-- Secuencias Ruta B (Cotizaciones) -->
+        <sequenceFlow id="flow_ident_prov_to_solicita" sourceRef="ut_identifica_proveedores" targetRef="ut_solicita_cotizaciones"/>
+        <sequenceFlow id="flow_solicita_to_carga" sourceRef="ut_solicita_cotizaciones" targetRef="ut_carga_cotizaciones"/>
+        <sequenceFlow id="flow_carga_to_gw_3_cot" sourceRef="ut_carga_cotizaciones" targetRef="gw_existen_3_cotizaciones"/>
+
+        <sequenceFlow id="flow_3_cot_yes" name="Yes" sourceRef="gw_existen_3_cotizaciones" targetRef="st_extrae_info_cotizacion">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${existenTresCotizaciones == true}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_3_cot_no" name="No" sourceRef="gw_existen_3_cotizaciones" targetRef="ut_genera_justificacion_excepcion">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${existenTresCotizaciones == false}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_excepcion_to_extrae_cot" sourceRef="ut_genera_justificacion_excepcion" targetRef="st_extrae_info_cotizacion"/>
+
+        <sequenceFlow id="flow_extrae_cot_to_completa_datos" sourceRef="st_extrae_info_cotizacion" targetRef="ut_completa_datos_evaluacion"/>
+        <sequenceFlow id="flow_completa_datos_to_matriz" sourceRef="ut_completa_datos_evaluacion" targetRef="st_genera_matriz_comparativa"/>
+        <sequenceFlow id="flow_matriz_to_sel_ppto_cot" sourceRef="st_genera_matriz_comparativa" targetRef="ut_selecciona_partida_ppto_cotizacion"/>
+        <sequenceFlow id="flow_sel_ppto_cot_to_gw_excede" sourceRef="ut_selecciona_partida_ppto_cotizacion" targetRef="gw_excede_no_existe_ppto"/>
+
+        <sequenceFlow id="flow_excede_cot_yes" name="Yes" sourceRef="gw_excede_no_existe_ppto" targetRef="ut_autorizacion_especial_cotizacion">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${excedeONoExistePpto == true}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_excede_cot_no" name="No" sourceRef="gw_excede_no_existe_ppto" targetRef="ut_autorizacion_jefe_cc_cotizacion">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${excedeONoExistePpto == false}]]></conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="flow_aut_esp_cot_to_gw" sourceRef="ut_autorizacion_especial_cotizacion" targetRef="gw_aprobado_especial_cotizacion"/>
+        <sequenceFlow id="flow_aprob_esp_cot_yes" name="Yes" sourceRef="gw_aprobado_especial_cotizacion" targetRef="ut_autorizacion_jefe_cc_cotizacion">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoEspecialCotizacion == true}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_aprob_esp_cot_no" name="No" sourceRef="gw_aprobado_especial_cotizacion" targetRef="ut_identifica_necesidad">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoEspecialCotizacion == false}]]></conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="flow_jefe_cc_cot_to_gw" sourceRef="ut_autorizacion_jefe_cc_cotizacion" targetRef="gw_decision_jefe_cc_cotizacion"/>
+        <sequenceFlow id="flow_jefe_cc_cot_yes" name="Yes" sourceRef="gw_decision_jefe_cc_cotizacion" targetRef="ut_autorizacion_contraloria_cotizacion">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoCadenaCotizacion == true}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_jefe_cc_cot_no" name="No" sourceRef="gw_decision_jefe_cc_cotizacion" targetRef="gw_aprobado_cotizaciones">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoCadenaCotizacion == false}]]></conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="flow_contraloria_cot_to_gw" sourceRef="ut_autorizacion_contraloria_cotizacion" targetRef="gw_decision_contraloria_cotizacion"/>
+        <sequenceFlow id="flow_contraloria_cot_yes" name="Yes" sourceRef="gw_decision_contraloria_cotizacion" targetRef="ut_autorizacion_direccion_cotizacion">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoCadenaCotizacion == true}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_contraloria_cot_no" name="No" sourceRef="gw_decision_contraloria_cotizacion" targetRef="gw_aprobado_cotizaciones">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoCadenaCotizacion == false}]]></conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="flow_direccion_cot_to_gw" sourceRef="ut_autorizacion_direccion_cotizacion" targetRef="gw_aprobado_cotizaciones"/>
+        <sequenceFlow id="flow_aprob_cadena_cot_yes" name="Yes" sourceRef="gw_aprobado_cotizaciones" targetRef="st_genera_formato_justificacion_pdf">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoCadenaCotizacion == true}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_aprob_cadena_cot_no" name="No" sourceRef="gw_aprobado_cotizaciones" targetRef="ut_selecciona_partida_ppto_cotizacion">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${aprobadoCadenaCotizacion == false}]]></conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="flow_pdf_to_end" sourceRef="st_genera_formato_justificacion_pdf" targetRef="end_evaluacion_proveedores"/>
+    </process>
+
+    <bpmndi:BPMNDiagram id="BPMNDiagram_EVALUACION_PROVEEDORES">
+        <bpmndi:BPMNPlane id="BPMNPlane_EVALUACION_PROVEEDORES" bpmnElement="EVALUACION_PROVEEDORES">
+            <bpmndi:BPMNShape id="BPMNShape_start_evaluacion_proveedores" bpmnElement="start_evaluacion_proveedores">
+                <omgdc:Bounds x="60" y="142" width="36" height="36"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_ut_identifica_necesidad" bpmnElement="ut_identifica_necesidad">
+                <omgdc:Bounds x="160" y="120" width="150" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_ut_define_alcance" bpmnElement="ut_define_alcance">
+                <omgdc:Bounds x="370" y="120" width="150" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_ut_crea_requisicion" bpmnElement="ut_crea_requisicion">
+                <omgdc:Bounds x="580" y="120" width="150" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_st_crea_registro_cc" bpmnElement="st_crea_registro_cc">
+                <omgdc:Bounds x="790" y="120" width="160" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_gw_existe_contrato" bpmnElement="gw_existe_contrato">
+                <omgdc:Bounds x="1020" y="135" width="50" height="50"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_st_extrae_info_contrato" bpmnElement="st_extrae_info_contrato">
+                <omgdc:Bounds x="160" y="310" width="160" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_ut_selecciona_partida_ppto_contrato" bpmnElement="ut_selecciona_partida_ppto_contrato">
+                <omgdc:Bounds x="380" y="310" width="160" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_ut_selecciona_crea_partida_ppto" bpmnElement="ut_selecciona_crea_partida_ppto">
+                <omgdc:Bounds x="600" y="310" width="160" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_gw_excede_ppto_contrato" bpmnElement="gw_excede_ppto_contrato">
+                <omgdc:Bounds x="825" y="325" width="50" height="50"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_ut_autorizacion_especial_contrato" bpmnElement="ut_autorizacion_especial_contrato">
+                <omgdc:Bounds x="940" y="265" width="160" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_gw_aprobado_especial_contrato" bpmnElement="gw_aprobado_especial_contrato">
+                <omgdc:Bounds x="1160" y="280" width="50" height="50"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_ut_autorizacion_jefe_cc_contrato" bpmnElement="ut_autorizacion_jefe_cc_contrato">
+                <omgdc:Bounds x="940" y="410" width="160" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_gw_decision_jefe_cc_contrato" bpmnElement="gw_decision_jefe_cc_contrato">
+                <omgdc:Bounds x="1160" y="425" width="50" height="50"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_ut_autorizacion_contraloria_contrato" bpmnElement="ut_autorizacion_contraloria_contrato">
+                <omgdc:Bounds x="1280" y="410" width="160" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_gw_decision_contraloria_contrato" bpmnElement="gw_decision_contraloria_contrato">
+                <omgdc:Bounds x="1500" y="425" width="50" height="50"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_end_proceso_contrato" bpmnElement="end_proceso_contrato">
+                <omgdc:Bounds x="1620" y="432" width="36" height="36"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_ut_identifica_proveedores" bpmnElement="ut_identifica_proveedores">
+                <omgdc:Bounds x="160" y="620" width="160" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_ut_solicita_cotizaciones" bpmnElement="ut_solicita_cotizaciones">
+                <omgdc:Bounds x="380" y="620" width="160" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_ut_carga_cotizaciones" bpmnElement="ut_carga_cotizaciones">
+                <omgdc:Bounds x="600" y="620" width="160" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_gw_existen_3_cotizaciones" bpmnElement="gw_existen_3_cotizaciones">
+                <omgdc:Bounds x="825" y="635" width="50" height="50"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_ut_genera_justificacion_excepcion" bpmnElement="ut_genera_justificacion_excepcion">
+                <omgdc:Bounds x="940" y="720" width="160" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_st_extrae_info_cotizacion" bpmnElement="st_extrae_info_cotizacion">
+                <omgdc:Bounds x="1160" y="620" width="160" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_ut_completa_datos_evaluacion" bpmnElement="ut_completa_datos_evaluacion">
+                <omgdc:Bounds x="1380" y="620" width="160" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_st_genera_matriz_comparativa" bpmnElement="st_genera_matriz_comparativa">
+                <omgdc:Bounds x="1600" y="620" width="160" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_ut_selecciona_partida_ppto_cotizacion" bpmnElement="ut_selecciona_partida_ppto_cotizacion">
+                <omgdc:Bounds x="160" y="920" width="170" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_gw_excede_no_existe_ppto" bpmnElement="gw_excede_no_existe_ppto">
+                <omgdc:Bounds x="395" y="935" width="50" height="50"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_ut_autorizacion_especial_cotizacion" bpmnElement="ut_autorizacion_especial_cotizacion">
+                <omgdc:Bounds x="510" y="865" width="160" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_gw_aprobado_especial_cotizacion" bpmnElement="gw_aprobado_especial_cotizacion">
+                <omgdc:Bounds x="730" y="880" width="50" height="50"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_ut_autorizacion_jefe_cc_cotizacion" bpmnElement="ut_autorizacion_jefe_cc_cotizacion">
+                <omgdc:Bounds x="510" y="1010" width="160" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_gw_decision_jefe_cc_cotizacion" bpmnElement="gw_decision_jefe_cc_cotizacion">
+                <omgdc:Bounds x="730" y="1025" width="50" height="50"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_ut_autorizacion_contraloria_cotizacion" bpmnElement="ut_autorizacion_contraloria_cotizacion">
+                <omgdc:Bounds x="850" y="1010" width="160" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_gw_decision_contraloria_cotizacion" bpmnElement="gw_decision_contraloria_cotizacion">
+                <omgdc:Bounds x="1070" y="1025" width="50" height="50"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_ut_autorizacion_direccion_cotizacion" bpmnElement="ut_autorizacion_direccion_cotizacion">
+                <omgdc:Bounds x="1190" y="1010" width="160" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_gw_aprobado_cotizaciones" bpmnElement="gw_aprobado_cotizaciones">
+                <omgdc:Bounds x="1410" y="1025" width="50" height="50"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_st_genera_formato_justificacion_pdf" bpmnElement="st_genera_formato_justificacion_pdf">
+                <omgdc:Bounds x="1530" y="1010" width="160" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="BPMNShape_end_evaluacion_proveedores" bpmnElement="end_evaluacion_proveedores">
+                <omgdc:Bounds x="1760" y="1032" width="36" height="36"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_start_to_necesidad" bpmnElement="flow_start_to_necesidad">
+                <omgdi:waypoint x="96" y="160"/>
+                <omgdi:waypoint x="160" y="160"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_necesidad_to_alcance" bpmnElement="flow_necesidad_to_alcance">
+                <omgdi:waypoint x="310" y="160"/>
+                <omgdi:waypoint x="370" y="160"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_alcance_to_requisicion" bpmnElement="flow_alcance_to_requisicion">
+                <omgdi:waypoint x="520" y="160"/>
+                <omgdi:waypoint x="580" y="160"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_requisicion_to_registro_cc" bpmnElement="flow_requisicion_to_registro_cc">
+                <omgdi:waypoint x="730" y="160"/>
+                <omgdi:waypoint x="790" y="160"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_registro_cc_to_gw_contrato" bpmnElement="flow_registro_cc_to_gw_contrato">
+                <omgdi:waypoint x="950" y="160"/>
+                <omgdi:waypoint x="1020" y="160"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_contrato_yes" bpmnElement="flow_contrato_yes">
+                <omgdi:waypoint x="1045" y="185"/>
+                <omgdi:waypoint x="1045" y="235"/>
+                <omgdi:waypoint x="240" y="235"/>
+                <omgdi:waypoint x="240" y="310"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_contrato_no" bpmnElement="flow_contrato_no">
+                <omgdi:waypoint x="1070" y="160"/>
+                <omgdi:waypoint x="1820" y="160"/>
+                <omgdi:waypoint x="1820" y="565"/>
+                <omgdi:waypoint x="240" y="565"/>
+                <omgdi:waypoint x="240" y="620"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_extrae_contrato_to_sel_ppto" bpmnElement="flow_extrae_contrato_to_sel_ppto">
+                <omgdi:waypoint x="320" y="350"/>
+                <omgdi:waypoint x="380" y="350"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_sel_ppto_to_sel_crea_ppto" bpmnElement="flow_sel_ppto_to_sel_crea_ppto">
+                <omgdi:waypoint x="540" y="350"/>
+                <omgdi:waypoint x="600" y="350"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_sel_crea_ppto_to_gw_excede" bpmnElement="flow_sel_crea_ppto_to_gw_excede">
+                <omgdi:waypoint x="760" y="350"/>
+                <omgdi:waypoint x="825" y="350"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_excede_contrato_yes" bpmnElement="flow_excede_contrato_yes">
+                <omgdi:waypoint x="875" y="350"/>
+                <omgdi:waypoint x="905" y="350"/>
+                <omgdi:waypoint x="905" y="305"/>
+                <omgdi:waypoint x="940" y="305"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_excede_contrato_no" bpmnElement="flow_excede_contrato_no">
+                <omgdi:waypoint x="850" y="375"/>
+                <omgdi:waypoint x="850" y="450"/>
+                <omgdi:waypoint x="940" y="450"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_aut_esp_contrato_to_gw" bpmnElement="flow_aut_esp_contrato_to_gw">
+                <omgdi:waypoint x="1100" y="305"/>
+                <omgdi:waypoint x="1160" y="305"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_aprob_esp_contrato_yes" bpmnElement="flow_aprob_esp_contrato_yes">
+                <omgdi:waypoint x="1185" y="330"/>
+                <omgdi:waypoint x="1185" y="375"/>
+                <omgdi:waypoint x="1020" y="375"/>
+                <omgdi:waypoint x="1020" y="410"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_aprob_esp_contrato_no" bpmnElement="flow_aprob_esp_contrato_no">
+                <omgdi:waypoint x="1185" y="280"/>
+                <omgdi:waypoint x="1185" y="245"/>
+                <omgdi:waypoint x="235" y="245"/>
+                <omgdi:waypoint x="235" y="200"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_jefe_cc_contrato_to_gw" bpmnElement="flow_jefe_cc_contrato_to_gw">
+                <omgdi:waypoint x="1100" y="450"/>
+                <omgdi:waypoint x="1160" y="450"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_jefe_cc_contrato_yes" bpmnElement="flow_jefe_cc_contrato_yes">
+                <omgdi:waypoint x="1210" y="450"/>
+                <omgdi:waypoint x="1280" y="450"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_jefe_cc_contrato_no" bpmnElement="flow_jefe_cc_contrato_no">
+                <omgdi:waypoint x="1185" y="475"/>
+                <omgdi:waypoint x="1185" y="525"/>
+                <omgdi:waypoint x="680" y="525"/>
+                <omgdi:waypoint x="680" y="390"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_contraloria_contrato_to_gw" bpmnElement="flow_contraloria_contrato_to_gw">
+                <omgdi:waypoint x="1440" y="450"/>
+                <omgdi:waypoint x="1500" y="450"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_contraloria_contrato_yes" bpmnElement="flow_contraloria_contrato_yes">
+                <omgdi:waypoint x="1550" y="450"/>
+                <omgdi:waypoint x="1620" y="450"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_contraloria_contrato_no" bpmnElement="flow_contraloria_contrato_no">
+                <omgdi:waypoint x="1525" y="475"/>
+                <omgdi:waypoint x="1525" y="540"/>
+                <omgdi:waypoint x="1020" y="540"/>
+                <omgdi:waypoint x="1020" y="490"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_ident_prov_to_solicita" bpmnElement="flow_ident_prov_to_solicita">
+                <omgdi:waypoint x="320" y="660"/>
+                <omgdi:waypoint x="380" y="660"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_solicita_to_carga" bpmnElement="flow_solicita_to_carga">
+                <omgdi:waypoint x="540" y="660"/>
+                <omgdi:waypoint x="600" y="660"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_carga_to_gw_3_cot" bpmnElement="flow_carga_to_gw_3_cot">
+                <omgdi:waypoint x="760" y="660"/>
+                <omgdi:waypoint x="825" y="660"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_3_cot_yes" bpmnElement="flow_3_cot_yes">
+                <omgdi:waypoint x="875" y="660"/>
+                <omgdi:waypoint x="1160" y="660"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_3_cot_no" bpmnElement="flow_3_cot_no">
+                <omgdi:waypoint x="850" y="685"/>
+                <omgdi:waypoint x="850" y="760"/>
+                <omgdi:waypoint x="940" y="760"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_excepcion_to_extrae_cot" bpmnElement="flow_excepcion_to_extrae_cot">
+                <omgdi:waypoint x="1100" y="760"/>
+                <omgdi:waypoint x="1240" y="760"/>
+                <omgdi:waypoint x="1240" y="700"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_extrae_cot_to_completa_datos" bpmnElement="flow_extrae_cot_to_completa_datos">
+                <omgdi:waypoint x="1320" y="660"/>
+                <omgdi:waypoint x="1380" y="660"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_completa_datos_to_matriz" bpmnElement="flow_completa_datos_to_matriz">
+                <omgdi:waypoint x="1540" y="660"/>
+                <omgdi:waypoint x="1600" y="660"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_matriz_to_sel_ppto_cot" bpmnElement="flow_matriz_to_sel_ppto_cot">
+                <omgdi:waypoint x="1680" y="700"/>
+                <omgdi:waypoint x="1680" y="830"/>
+                <omgdi:waypoint x="245" y="830"/>
+                <omgdi:waypoint x="245" y="920"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_sel_ppto_cot_to_gw_excede" bpmnElement="flow_sel_ppto_cot_to_gw_excede">
+                <omgdi:waypoint x="330" y="960"/>
+                <omgdi:waypoint x="395" y="960"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_excede_cot_yes" bpmnElement="flow_excede_cot_yes">
+                <omgdi:waypoint x="445" y="960"/>
+                <omgdi:waypoint x="475" y="960"/>
+                <omgdi:waypoint x="475" y="905"/>
+                <omgdi:waypoint x="510" y="905"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_excede_cot_no" bpmnElement="flow_excede_cot_no">
+                <omgdi:waypoint x="420" y="985"/>
+                <omgdi:waypoint x="420" y="1050"/>
+                <omgdi:waypoint x="510" y="1050"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_aut_esp_cot_to_gw" bpmnElement="flow_aut_esp_cot_to_gw">
+                <omgdi:waypoint x="670" y="905"/>
+                <omgdi:waypoint x="730" y="905"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_aprob_esp_cot_yes" bpmnElement="flow_aprob_esp_cot_yes">
+                <omgdi:waypoint x="755" y="930"/>
+                <omgdi:waypoint x="755" y="975"/>
+                <omgdi:waypoint x="590" y="975"/>
+                <omgdi:waypoint x="590" y="1010"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_aprob_esp_cot_no" bpmnElement="flow_aprob_esp_cot_no">
+                <omgdi:waypoint x="780" y="905"/>
+                <omgdi:waypoint x="815" y="905"/>
+                <omgdi:waypoint x="815" y="845"/>
+                <omgdi:waypoint x="25" y="845"/>
+                <omgdi:waypoint x="25" y="160"/>
+                <omgdi:waypoint x="160" y="160"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_jefe_cc_cot_to_gw" bpmnElement="flow_jefe_cc_cot_to_gw">
+                <omgdi:waypoint x="670" y="1050"/>
+                <omgdi:waypoint x="730" y="1050"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_jefe_cc_cot_yes" bpmnElement="flow_jefe_cc_cot_yes">
+                <omgdi:waypoint x="780" y="1050"/>
+                <omgdi:waypoint x="850" y="1050"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_jefe_cc_cot_no" bpmnElement="flow_jefe_cc_cot_no">
+                <omgdi:waypoint x="755" y="1075"/>
+                <omgdi:waypoint x="755" y="1135"/>
+                <omgdi:waypoint x="1435" y="1135"/>
+                <omgdi:waypoint x="1435" y="1075"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_contraloria_cot_to_gw" bpmnElement="flow_contraloria_cot_to_gw">
+                <omgdi:waypoint x="1010" y="1050"/>
+                <omgdi:waypoint x="1070" y="1050"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_contraloria_cot_yes" bpmnElement="flow_contraloria_cot_yes">
+                <omgdi:waypoint x="1120" y="1050"/>
+                <omgdi:waypoint x="1190" y="1050"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_contraloria_cot_no" bpmnElement="flow_contraloria_cot_no">
+                <omgdi:waypoint x="1095" y="1075"/>
+                <omgdi:waypoint x="1095" y="1135"/>
+                <omgdi:waypoint x="1435" y="1135"/>
+                <omgdi:waypoint x="1435" y="1075"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_direccion_cot_to_gw" bpmnElement="flow_direccion_cot_to_gw">
+                <omgdi:waypoint x="1350" y="1050"/>
+                <omgdi:waypoint x="1410" y="1050"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_aprob_cadena_cot_yes" bpmnElement="flow_aprob_cadena_cot_yes">
+                <omgdi:waypoint x="1460" y="1050"/>
+                <omgdi:waypoint x="1530" y="1050"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_aprob_cadena_cot_no" bpmnElement="flow_aprob_cadena_cot_no">
+                <omgdi:waypoint x="1435" y="1075"/>
+                <omgdi:waypoint x="1435" y="1170"/>
+                <omgdi:waypoint x="245" y="1170"/>
+                <omgdi:waypoint x="245" y="1000"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="BPMNEdge_flow_pdf_to_end" bpmnElement="flow_pdf_to_end">
+                <omgdi:waypoint x="1690" y="1050"/>
+                <omgdi:waypoint x="1760" y="1050"/>
+            </bpmndi:BPMNEdge>
+        </bpmndi:BPMNPlane>
+    </bpmndi:BPMNDiagram>
+</definitions>

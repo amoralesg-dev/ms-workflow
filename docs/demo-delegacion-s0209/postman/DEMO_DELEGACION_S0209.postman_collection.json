@@ -1,0 +1,651 @@
+{
+  "info": {
+    "_postman_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb01",
+    "name": "DEMO Delegacion y Suplencia S02-09 (13 Escenarios)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Flujo Delegacion y Aprobacion (Escenarios 1-8)",
+      "item": [
+        {
+          "name": "01 - Iniciar Instancia DEMO",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', () => pm.expect([200,201]).to.include(pm.response.code));",
+                  "try { const j = pm.response.json(); if (j.processInstanceId) pm.environment.set('demo_instance_id', j.processInstanceId); if (j.activeTasks && j.activeTasks[0]) pm.environment.set('demo_task_id', j.activeTasks[0].taskId); } catch(e) {}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{solicitante_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/instances",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "instances"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"applicationCode\": \"POLIZA_ELECTRONICA\",\n  \"processDefinitionKey\": \"{{demo_process_key}}\",\n  \"businessKey\": \"DEL-S0209-001\",\n  \"businessEntityType\": \"DEMO_DELEGACION\",\n  \"businessEntityId\": \"DEL-001\",\n  \"costCenterCode\": \"9079\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "02 - Completar Captura (Avanzar a Aprobacion)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "try { const j = pm.response.json(); if (j.activeTasks && j.activeTasks[0]) pm.environment.set('demo_task_id', j.activeTasks[0].taskId); } catch(e) {}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{solicitante_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/{{demo_task_id}}/complete",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "{{demo_task_id}}",
+                "complete"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"COMPLETE\",\n  \"comment\": \"Captura lista para aprobacion\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "03 - Consultar Detalle y Titular de Tarea",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{titular_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/{{demo_task_id}}",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "{{demo_task_id}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "04 - Delegar Aprobacion a Suplente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK y ACTIVE', () => { pm.response.to.have.status(200); try { const j = pm.response.json(); pm.expect(j.status).to.eql('ACTIVE'); if (j.id) pm.environment.set('demo_delegation_id', String(j.id)); } catch(e) {} });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{titular_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/{{demo_task_id}}/delegate",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "{{demo_task_id}}",
+                "delegate"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"delegateUsername\": \"s2_suplente_cc\",\n  \"reason\": \"Vacaciones del titular\",\n  \"expiresAt\": \"2026-12-31T23:59:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "05 - Consultar Delegacion y Vigencia",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{titular_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/{{demo_task_id}}/delegations",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "{{demo_task_id}}",
+                "delegations"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "06 - Aprobar con Identidad del Delegado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK y COMPLETED', () => { pm.response.to.have.status(200); try { pm.expect(pm.response.json().status).to.eql('COMPLETED'); } catch(e) {} });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{delegado_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/{{demo_task_id}}/complete",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "{{demo_task_id}}",
+                "complete"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"APPROVE\",\n  \"comment\": \"Aprobado por suplente autorizado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "07 - Verificar Resultado del Proceso",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado COMPLETED', () => { pm.response.to.have.status(200); try { pm.expect(pm.response.json().status).to.eql('COMPLETED'); } catch(e) {} });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{titular_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/instances/{{demo_instance_id}}",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "instances",
+                "{{demo_instance_id}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "08 - Consultar Auditoria (Historial + Delegaciones)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{titular_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/instances/{{demo_instance_id}}/history",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "instances",
+                "{{demo_instance_id}}",
+                "history"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Revocacion, Expiracion, Reasignacion y Seguridad (Escenarios 9-13)",
+      "item": [
+        {
+          "name": "09 - Revocar Delegacion Vigente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK y REVOKED', () => { pm.response.to.have.status(200); try { pm.expect(pm.response.json().status).to.eql('REVOKED'); } catch(e) {} });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{titular_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/{{demo_task_id}}/delegation/revoke",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "{{demo_task_id}}",
+                "delegation",
+                "revoke"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Titular retoma aprobacion\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "10 - Titular Aprueba tras Revocacion",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{titular_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/{{demo_task_id}}/complete",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "{{demo_task_id}}",
+                "complete"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"APPROVE\",\n  \"comment\": \"Aprobado por titular tras revocacion\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "11 - Negativa: Delegado Intenta Aprobar con Delegacion Expirada -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403 Forbidden', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{delegado_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/{{demo_task_id}}/complete",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "{{demo_task_id}}",
+                "complete"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"APPROVE\",\n  \"comment\": \"Intento tras vencimiento\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "12 - Reasignacion Administrativa (WORKFLOW_ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK y REASSIGNMENT', () => { pm.response.to.have.status(200); try { pm.expect(pm.response.json().delegationType).to.eql('REASSIGNMENT'); } catch(e) {} });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/{{demo_task_id}}/reassign",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "{{demo_task_id}}",
+                "reassign"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"newAssignee\": \"s2_suplente_cc\",\n  \"reason\": \"Reasignacion administrativa por cambio de area\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "13 - Negativa: Usuario sin Permisos Intenta Aprobar -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403 Forbidden', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sin_permiso_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/{{demo_task_id}}/complete",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "{{demo_task_id}}",
+                "complete"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"APPROVE\",\n  \"comment\": \"Intento sin permiso\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

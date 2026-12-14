@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:flowable="http://flowable.org/bpmn"
+             xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+             xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC"
+             xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI"
+             targetNamespace="http://www.rassini.com/bpmn/poliza">
+
+    <process id="DEMO_SOLICITUD_DOS_PASOS" name="Demo Solicitud y Autorización" isExecutable="true">
+
+        <startEvent id="start_demo_solicitud" name="Inicio Demo"/>
+
+        <userTask id="ut_demo_captura"
+                  name="Capturar Solicitud"
+                  flowable:assignee="${requestedBy}"
+                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
+            <documentation>Tarea 1 (Solicitante): Captura y corrección de solicitud de demostración.</documentation>
+        </userTask>
+
+        <userTask id="ut_demo_autorizacion"
+                  name="Autorizar Solicitud"
+                  flowable:candidateGroups="POLIZA_EV_AUT_JEFE_CC">
+            <documentation>Tarea 2 (Autorizador CC): Evaluación con acciones APPROVE, REJECT o RETURN.</documentation>
+        </userTask>
+
+        <exclusiveGateway id="gw_demo_decision" name="¿Decisión de Autorización?"/>
+
+        <endEvent id="end_demo_aprobado" name="Fin Aprobado"/>
+        <endEvent id="end_demo_rechazado" name="Fin Rechazado"/>
+
+        <sequenceFlow id="sf_start_to_captura" sourceRef="start_demo_solicitud" targetRef="ut_demo_captura"/>
+        <sequenceFlow id="sf_captura_to_autorizacion" sourceRef="ut_demo_captura" targetRef="ut_demo_autorizacion"/>
+        <sequenceFlow id="sf_autorizacion_to_gw" sourceRef="ut_demo_autorizacion" targetRef="gw_demo_decision"/>
+
+        <sequenceFlow id="sf_gw_approve" name="APPROVE" sourceRef="gw_demo_decision" targetRef="end_demo_aprobado">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${lastAction == 'APPROVE'}]]></conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="sf_gw_reject" name="REJECT" sourceRef="gw_demo_decision" targetRef="end_demo_rechazado">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${lastAction == 'REJECT'}]]></conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="sf_gw_return" name="RETURN" sourceRef="gw_demo_decision" targetRef="ut_demo_captura">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${lastAction == 'RETURN'}]]></conditionExpression>
+        </sequenceFlow>
+
+    </process>
+
+    <bpmndi:BPMNDiagram id="BPMNDiagram_DEMO_SOLICITUD_DOS_PASOS">
+        <bpmndi:BPMNPlane id="BPMNPlane_DEMO_SOLICITUD_DOS_PASOS" bpmnElement="DEMO_SOLICITUD_DOS_PASOS">
+
+            <bpmndi:BPMNShape id="shape_start_demo_solicitud" bpmnElement="start_demo_solicitud">
+                <omgdc:Bounds x="80" y="162" width="36" height="36"/>
+            </bpmndi:BPMNShape>
+
+            <bpmndi:BPMNShape id="shape_ut_demo_captura" bpmnElement="ut_demo_captura">
+                <omgdc:Bounds x="180" y="140" width="150" height="80"/>
+            </bpmndi:BPMNShape>
+
+            <bpmndi:BPMNShape id="shape_ut_demo_autorizacion" bpmnElement="ut_demo_autorizacion">
+                <omgdc:Bounds x="400" y="140" width="150" height="80"/>
+            </bpmndi:BPMNShape>
+
+            <bpmndi:BPMNShape id="shape_gw_demo_decision" bpmnElement="gw_demo_decision" isMarkerVisible="true">
+                <omgdc:Bounds x="620" y="155" width="50" height="50"/>
+            </bpmndi:BPMNShape>
+
+            <bpmndi:BPMNShape id="shape_end_demo_aprobado" bpmnElement="end_demo_aprobado">
+                <omgdc:Bounds x="760" y="102" width="36" height="36"/>
+            </bpmndi:BPMNShape>
+
+            <bpmndi:BPMNShape id="shape_end_demo_rechazado" bpmnElement="end_demo_rechazado">
+                <omgdc:Bounds x="760" y="222" width="36" height="36"/>
+            </bpmndi:BPMNShape>
+
+            <bpmndi:BPMNEdge id="edge_sf_start_to_captura" bpmnElement="sf_start_to_captura">
+                <omgdi:waypoint x="116" y="180"/>
+                <omgdi:waypoint x="180" y="180"/>
+            </bpmndi:BPMNEdge>
+
+            <bpmndi:BPMNEdge id="edge_sf_captura_to_autorizacion" bpmnElement="sf_captura_to_autorizacion">
+                <omgdi:waypoint x="330" y="180"/>
+                <omgdi:waypoint x="400" y="180"/>
+            </bpmndi:BPMNEdge>
+
+            <bpmndi:BPMNEdge id="edge_sf_autorizacion_to_gw" bpmnElement="sf_autorizacion_to_gw">
+                <omgdi:waypoint x="550" y="180"/>
+                <omgdi:waypoint x="620" y="180"/>
+            </bpmndi:BPMNEdge>
+
+            <bpmndi:BPMNEdge id="edge_sf_gw_approve" bpmnElement="sf_gw_approve">
+                <omgdi:waypoint x="645" y="155"/>
+                <omgdi:waypoint x="645" y="120"/>
+                <omgdi:waypoint x="760" y="120"/>
+            </bpmndi:BPMNEdge>
+
+            <bpmndi:BPMNEdge id="edge_sf_gw_reject" bpmnElement="sf_gw_reject">
+                <omgdi:waypoint x="645" y="205"/>
+                <omgdi:waypoint x="645" y="240"/>
+                <omgdi:waypoint x="760" y="240"/>
+            </bpmndi:BPMNEdge>
+
+            <bpmndi:BPMNEdge id="edge_sf_gw_return" bpmnElement="sf_gw_return">
+                <omgdi:waypoint x="645" y="155"/>
+                <omgdi:waypoint x="645" y="60"/>
+                <omgdi:waypoint x="255" y="60"/>
+                <omgdi:waypoint x="255" y="140"/>
+            </bpmndi:BPMNEdge>
+
+        </bpmndi:BPMNPlane>
+    </bpmndi:BPMNDiagram>
+
+</definitions>

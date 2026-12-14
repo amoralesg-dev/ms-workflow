@@ -1,12 +1,17 @@
 package com.rassini.workflow.controller;
 
 import com.rassini.workflow.dto.CompleteWorkflowTaskRequest;
+import com.rassini.workflow.dto.DelegateWorkflowTaskRequest;
+import com.rassini.workflow.dto.ReassignWorkflowTaskRequest;
+import com.rassini.workflow.dto.RevokeDelegationRequest;
 import com.rassini.workflow.dto.StartWorkflowInstanceRequest;
 import com.rassini.workflow.dto.WorkflowDefinitionDTO;
 import com.rassini.workflow.dto.WorkflowHistoryItemDTO;
 import com.rassini.workflow.dto.WorkflowInstanceDTO;
 import com.rassini.workflow.dto.WorkflowNotificationDTO;
 import com.rassini.workflow.dto.WorkflowTaskDTO;
+import com.rassini.workflow.dto.WorkflowTaskDelegationDTO;
+import com.rassini.workflow.dto.WorkflowTaskSummaryDTO;
 import com.rassini.workflow.service.WorkflowEngineService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -19,6 +24,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -42,8 +48,9 @@ public class WorkflowController {
     @PreAuthorize("hasAnyAuthority('WORKFLOW_INSTANCIA_VER', 'WORKFLOW_SERVICE_INTERNAL', 'POLIZA_BANDEJA_VER', 'POLIZA_EV_REQUISICION_VER_DETALLE')")
     @GetMapping("/definitions")
     public ResponseEntity<List<WorkflowDefinitionDTO>> listDefinitions(
-            @RequestParam(required = false) String applicationCode) {
-        return ResponseEntity.ok(workflowService.listDefinitions(applicationCode));
+            @RequestParam(required = false) String applicationCode,
+            @RequestParam(required = false, defaultValue = "false") boolean allVersions) {
+        return ResponseEntity.ok(workflowService.listDefinitions(applicationCode, allVersions));
     }
 
     @Operation(summary = "Iniciar instancia de proceso BPMN")
@@ -97,15 +104,29 @@ public class WorkflowController {
     }
 
     @Operation(summary = "Consultar mis tareas pendientes según usuario, rol y centro de costos")
-    @PreAuthorize("hasAnyAuthority('WORKFLOW_TAREA_VER', 'WORKFLOW_SERVICE_INTERNAL', 'POLIZA_BANDEJA_VER')")
+    @PreAuthorize("isAuthenticated()")
     @GetMapping("/tasks/my-tasks")
     public ResponseEntity<List<WorkflowTaskDTO>> getMyTasks(
             @RequestParam(required = false) String costCenterCode,
             @RequestParam(required = false) String applicationCode,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size,
+            @RequestParam(required = false, defaultValue = "desc") String sort,
             Authentication authentication) {
         String user = authentication != null ? authentication.getName() : "solicitante";
         Set<String> roles = extractRoles(authentication);
-        return ResponseEntity.ok(workflowService.getMyTasks(user, roles, costCenterCode, applicationCode));
+        return ResponseEntity.ok(workflowService.getMyTasks(user, roles, costCenterCode, applicationCode, page, size, sort));
+    }
+
+    @Operation(summary = "Consultar resumen y contadores de tareas pendientes y notificaciones no leídas")
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("/tasks/my-tasks/summary")
+    public ResponseEntity<WorkflowTaskSummaryDTO> getMyTasksSummary(
+            @RequestParam(required = false) String costCenterCode,
+            Authentication authentication) {
+        String user = authentication != null ? authentication.getName() : "solicitante";
+        Set<String> roles = extractRoles(authentication);
+        return ResponseEntity.ok(workflowService.getMyTasksSummary(user, roles, costCenterCode));
     }
 
     @Operation(summary = "Consultar detalle de una tarea humana")
@@ -127,7 +148,7 @@ public class WorkflowController {
     }
 
     @Operation(summary = "Completar o ejecutar acción autorizada sobre una tarea")
-    @PreAuthorize("hasAnyAuthority('WORKFLOW_TAREA_COMPLETAR', 'WORKFLOW_SERVICE_INTERNAL', 'POLIZA_BANDEJA_AUTORIZAR')")
+    @PreAuthorize("isAuthenticated()")
     @PostMapping("/tasks/{id}/complete")
     public ResponseEntity<WorkflowInstanceDTO> completeTask(
             @PathVariable("id") String taskId,
@@ -138,13 +159,72 @@ public class WorkflowController {
         return ResponseEntity.ok(workflowService.completeTask(taskId, request, user, roles));
     }
 
+    @Operation(summary = "Delegar temporalmente una tarea humana a otro usuario autorizado")
+    @PreAuthorize("hasAnyAuthority('WORKFLOW_TAREA_COMPLETAR', 'WORKFLOW_ADMIN', 'WORKFLOW_SERVICE_INTERNAL', 'POLIZA_BANDEJA_AUTORIZAR')")
+    @PostMapping("/tasks/{id}/delegate")
+    public ResponseEntity<WorkflowTaskDelegationDTO> delegateTask(
+            @PathVariable("id") String taskId,
+            @Valid @RequestBody DelegateWorkflowTaskRequest request,
+            Authentication authentication) {
+        String user = authentication != null ? authentication.getName() : "solicitante";
+        Set<String> roles = extractRoles(authentication);
+        return ResponseEntity.ok(workflowService.delegateTask(taskId, request, user, roles));
+    }
+
+    @Operation(summary = "Reasignar administrativamente una tarea humana pendiente")
+    @PreAuthorize("hasAnyAuthority('WORKFLOW_ADMIN', 'ROLE_WORKFLOW_ADMIN', 'WORKFLOW_SERVICE_INTERNAL')")
+    @PostMapping("/tasks/{id}/reassign")
+    public ResponseEntity<WorkflowTaskDelegationDTO> reassignTask(
+            @PathVariable("id") String taskId,
+            @Valid @RequestBody ReassignWorkflowTaskRequest request,
+            Authentication authentication) {
+        String user = authentication != null ? authentication.getName() : "admin";
+        Set<String> roles = extractRoles(authentication);
+        return ResponseEntity.ok(workflowService.reassignTask(taskId, request, user, roles));
+    }
+
+    @Operation(summary = "Revocar la delegación vigente de una tarea humana activa")
+    @PreAuthorize("hasAnyAuthority('WORKFLOW_TAREA_COMPLETAR', 'WORKFLOW_ADMIN', 'WORKFLOW_SERVICE_INTERNAL', 'POLIZA_BANDEJA_AUTORIZAR')")
+    @PostMapping("/tasks/{id}/delegation/revoke")
+    public ResponseEntity<WorkflowTaskDelegationDTO> revokeDelegation(
+            @PathVariable("id") String taskId,
+            @Valid @RequestBody RevokeDelegationRequest request,
+            Authentication authentication) {
+        String user = authentication != null ? authentication.getName() : "solicitante";
+        Set<String> roles = extractRoles(authentication);
+        return ResponseEntity.ok(workflowService.revokeDelegation(taskId, request, user, roles));
+    }
+
+    @Operation(summary = "Consultar historial de delegaciones y reasignaciones de una tarea")
+    @PreAuthorize("hasAnyAuthority('WORKFLOW_TAREA_VER', 'WORKFLOW_ADMIN', 'WORKFLOW_SERVICE_INTERNAL', 'POLIZA_BANDEJA_VER')")
+    @GetMapping("/tasks/{id}/delegations")
+    public ResponseEntity<List<WorkflowTaskDelegationDTO>> getTaskDelegations(@PathVariable("id") String taskId) {
+        return ResponseEntity.ok(workflowService.getTaskDelegations(taskId));
+    }
+
     @Operation(summary = "Consultar notificaciones de workflow del usuario")
     @PreAuthorize("hasAnyAuthority('WORKFLOW_TAREA_VER', 'WORKFLOW_SERVICE_INTERNAL', 'POLIZA_BANDEJA_VER')")
     @GetMapping("/notifications")
-    public ResponseEntity<List<WorkflowNotificationDTO>> getNotifications(Authentication authentication) {
+    public ResponseEntity<List<WorkflowNotificationDTO>> getNotifications(
+            @RequestParam(required = false, defaultValue = "false") boolean unreadOnly,
+            @RequestParam(required = false) String applicationCode,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size,
+            Authentication authentication) {
         String user = authentication != null ? authentication.getName() : "solicitante";
         Set<String> roles = extractRoles(authentication);
-        return ResponseEntity.ok(workflowService.getMyNotifications(user, roles));
+        return ResponseEntity.ok(workflowService.getMyNotifications(user, roles, unreadOnly, applicationCode, page, size));
+    }
+
+    @Operation(summary = "Marcar una notificación de workflow como leída")
+    @PreAuthorize("hasAnyAuthority('WORKFLOW_TAREA_VER', 'WORKFLOW_SERVICE_INTERNAL', 'POLIZA_BANDEJA_VER')")
+    @PatchMapping("/notifications/{id}/read")
+    public ResponseEntity<WorkflowNotificationDTO> markNotificationAsRead(
+            @PathVariable("id") Long notificationId,
+            Authentication authentication) {
+        String user = authentication != null ? authentication.getName() : "solicitante";
+        Set<String> roles = extractRoles(authentication);
+        return ResponseEntity.ok(workflowService.markNotificationAsRead(notificationId, user, roles));
     }
 
     private Set<String> extractRoles(Authentication authentication) {

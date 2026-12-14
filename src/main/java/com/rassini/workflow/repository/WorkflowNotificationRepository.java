@@ -10,4 +10,5 @@ import java.util.List;
 public interface WorkflowNotificationRepository extends JpaRepository<WorkflowNotification, Long> {
     List<WorkflowNotification> findByRecipientUserOrRecipientRoleInOrderByCreatedAtDesc(String recipientUser, List<String> roles);
     List<WorkflowNotification> findByProcessInstanceIdOrderByCreatedAtDesc(String processInstanceId);
+    boolean existsByDedupKey(String dedupKey);
 }

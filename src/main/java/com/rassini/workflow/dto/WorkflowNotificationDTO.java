@@ -21,6 +21,8 @@ public class WorkflowNotificationDTO {
     private String costCenterCode;
     private String title;
     private String message;
+    private String eventType;
     private boolean readFlag;
+    private LocalDateTime readAt;
     private LocalDateTime createdAt;
 }

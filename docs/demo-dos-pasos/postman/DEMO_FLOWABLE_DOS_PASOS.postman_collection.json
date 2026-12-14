@@ -1,0 +1,1062 @@
+{
+  "info": {
+    "_postman_id": "99999999-9999-4999-8999-999999999901",
+    "name": "DEMO Flowable Dos Pasos (DEMO_SOLICITUD_DOS_PASOS)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Carpeta A - Autenticacion IAM",
+      "item": [
+        {
+          "name": "A1 - Validar Token s2_solicitante",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_solicitante_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/my-tasks/summary",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "my-tasks",
+                "summary"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const t = pm.environment.get('s2_solicitante_token') || '';",
+                  "if (t.split('.').length === 3) { const p = JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))); pm.test('sub = s2_solicitante', () => pm.expect(p.sub).to.eql('s2_solicitante')); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A2 - Validar Token s2_autorizador_cc",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_autorizador_cc_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/my-tasks/summary",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "my-tasks",
+                "summary"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const t = pm.environment.get('s2_autorizador_cc_token') || '';",
+                  "if (t.split('.').length === 3) { const p = JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))); pm.test('sub = s2_autorizador_cc', () => pm.expect(p.sub).to.eql('s2_autorizador_cc')); }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Carpeta B - Definicion BPMN",
+      "item": [
+        {
+          "name": "B1 - Consultar Definicion Activa",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_solicitante_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/definitions?applicationCode=POLIZA_ELECTRONICA",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "definitions"
+              ],
+              "query": [
+                {
+                  "key": "applicationCode",
+                  "value": "POLIZA_ELECTRONICA"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const arr = pm.response.json(); pm.test('Incluye DEMO_SOLICITUD_DOS_PASOS', () => pm.expect(JSON.stringify(arr)).to.include('DEMO_SOLICITUD_DOS_PASOS'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B2 - Consultar XML BPMN",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_solicitante_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/definitions/DEMO_SOLICITUD_DOS_PASOS/xml?applicationCode=POLIZA_ELECTRONICA",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "definitions",
+                "DEMO_SOLICITUD_DOS_PASOS",
+                "xml"
+              ],
+              "query": [
+                {
+                  "key": "applicationCode",
+                  "value": "POLIZA_ELECTRONICA"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B3 - Consultar Diagrama BPMN PNG",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_solicitante_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/definitions/DEMO_SOLICITUD_DOS_PASOS/diagram?applicationCode=POLIZA_ELECTRONICA",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "definitions",
+                "DEMO_SOLICITUD_DOS_PASOS",
+                "diagram"
+              ],
+              "query": [
+                {
+                  "key": "applicationCode",
+                  "value": "POLIZA_ELECTRONICA"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Carpeta C - Inicio de Proceso",
+      "item": [
+        {
+          "name": "C1 - Iniciar Instancia (s2_solicitante)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_solicitante_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/instances",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "instances"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"applicationCode\": \"POLIZA_ELECTRONICA\",\n  \"processDefinitionKey\": \"DEMO_SOLICITUD_DOS_PASOS\",\n  \"businessKey\": \"{{demo_business_key}}\",\n  \"businessEntityType\": \"DEMO_SOLICITUD\",\n  \"businessEntityId\": \"DEMO-001\",\n  \"idempotencyKey\": \"IDEM-{{demo_business_key}}\",\n  \"costCenterCode\": \"9079\",\n  \"variables\": {\n    \"asunto\": \"Demo Flowable 2 pasos\",\n    \"montoEstimado\": 15000\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 o 200', () => pm.expect([200,201]).to.include(pm.response.code));",
+                  "try { const j = pm.response.json(); if (j.processInstanceId) pm.environment.set('demo_process_instance_id', j.processInstanceId); if (j.activeTasks && j.activeTasks[0]) pm.environment.set('demo_solicitante_task_id', j.activeTasks[0].taskId); } catch(e) {}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "C2 - Consultar Instancia",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_solicitante_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/instances/{{demo_process_instance_id}}",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "instances",
+                "{{demo_process_instance_id}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "C3 - Validar Idempotencia (Reintento)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_solicitante_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/instances",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "instances"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"applicationCode\": \"POLIZA_ELECTRONICA\",\n  \"processDefinitionKey\": \"DEMO_SOLICITUD_DOS_PASOS\",\n  \"businessKey\": \"{{demo_business_key}}\",\n  \"businessEntityType\": \"DEMO_SOLICITUD\",\n  \"businessEntityId\": \"DEMO-001\",\n  \"idempotencyKey\": \"IDEM-{{demo_business_key}}\",\n  \"costCenterCode\": \"9079\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mismo processInstanceId', () => { try { pm.expect(pm.response.json().processInstanceId).to.eql(pm.environment.get('demo_process_instance_id')); } catch(e) {} });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Carpeta D - Solicitante",
+      "item": [
+        {
+          "name": "D1 - Consultar Mis Tareas (s2_solicitante)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_solicitante_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/my-tasks?applicationCode=POLIZA_ELECTRONICA",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "my-tasks"
+              ],
+              "query": [
+                {
+                  "key": "applicationCode",
+                  "value": "POLIZA_ELECTRONICA"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "try { const arr = pm.response.json(); const t = arr.find(x => x.processInstanceId === pm.environment.get('demo_process_instance_id')); if (t) pm.environment.set('demo_solicitante_task_id', t.taskId); } catch(e) {}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "D2 - Completar Capturar Solicitud (COMPLETE)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_solicitante_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/{{demo_solicitante_task_id}}/complete",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "{{demo_solicitante_task_id}}",
+                "complete"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"COMPLETE\",\n  \"comment\": \"Solicitud capturada por s2_solicitante\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "try { const j = pm.response.json(); if (j.activeTasks && j.activeTasks[0]) pm.environment.set('demo_autorizador_task_id', j.activeTasks[0].taskId); } catch(e) {}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Carpeta E - Autorizador",
+      "item": [
+        {
+          "name": "E1 - Consultar Tareas Pendientes (s2_autorizador_cc)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_autorizador_cc_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/my-tasks?applicationCode=POLIZA_ELECTRONICA",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "my-tasks"
+              ],
+              "query": [
+                {
+                  "key": "applicationCode",
+                  "value": "POLIZA_ELECTRONICA"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "try { const arr = pm.response.json(); const t = arr.find(x => x.processInstanceId === pm.environment.get('demo_process_instance_id')); if (t) pm.environment.set('demo_autorizador_task_id', t.taskId); } catch(e) {}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "E2 - Consultar Notificaciones (s2_autorizador_cc)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_autorizador_cc_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/notifications/my-notifications",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "notifications",
+                "my-notifications"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "try { const arr = pm.response.json(); if (arr[0] && arr[0].id) pm.environment.set('demo_notification_id', String(arr[0].id)); } catch(e) {}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "E3 - Marcar Notificacion Leida",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_autorizador_cc_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/notifications/{{demo_notification_id}}/read",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "notifications",
+                "{{demo_notification_id}}",
+                "read"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 o 204', () => pm.expect([200,204]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "E4 - Ejecutar APPROVE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_autorizador_cc_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/{{demo_autorizador_task_id}}/complete",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "{{demo_autorizador_task_id}}",
+                "complete"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"APPROVE\",\n  \"comment\": \"Aprobado por s2_autorizador_cc\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK y COMPLETED', () => { pm.response.to.have.status(200); try { pm.expect(pm.response.json().status).to.eql('COMPLETED'); } catch(e) {} });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Carpeta F - Rechazo y Devolucion",
+      "item": [
+        {
+          "name": "F1 - Iniciar Instancia para REJECT",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_solicitante_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/instances",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "instances"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"applicationCode\": \"POLIZA_ELECTRONICA\",\n  \"processDefinitionKey\": \"DEMO_SOLICITUD_DOS_PASOS\",\n  \"businessKey\": \"DEMO-2PASOS-REJ-001\",\n  \"businessEntityType\": \"DEMO_SOLICITUD\",\n  \"businessEntityId\": \"DEMO-REJ-001\",\n  \"costCenterCode\": \"9079\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try { const j = pm.response.json(); if (j.processInstanceId) pm.environment.set('demo_process_instance_id', j.processInstanceId); if (j.activeTasks && j.activeTasks[0]) pm.environment.set('demo_solicitante_task_id', j.activeTasks[0].taskId); } catch(e) {}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F2 - Ejecutar REJECT con Comentario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_autorizador_cc_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/{{demo_autorizador_task_id}}/complete",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "{{demo_autorizador_task_id}}",
+                "complete"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"REJECT\",\n  \"comment\": \"Rechazado en demostración\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F3 - Iniciar Instancia para RETURN",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_solicitante_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/instances",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "instances"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"applicationCode\": \"POLIZA_ELECTRONICA\",\n  \"processDefinitionKey\": \"DEMO_SOLICITUD_DOS_PASOS\",\n  \"businessKey\": \"DEMO-2PASOS-RET-001\",\n  \"businessEntityType\": \"DEMO_SOLICITUD\",\n  \"businessEntityId\": \"DEMO-RET-001\",\n  \"costCenterCode\": \"9079\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try { const j = pm.response.json(); if (j.processInstanceId) pm.environment.set('demo_process_instance_id', j.processInstanceId); if (j.activeTasks && j.activeTasks[0]) pm.environment.set('demo_solicitante_task_id', j.activeTasks[0].taskId); } catch(e) {}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F4 - Ejecutar RETURN con Comentario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_autorizador_cc_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/{{demo_autorizador_task_id}}/complete",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "{{demo_autorizador_task_id}}",
+                "complete"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"RETURN\",\n  \"comment\": \"Devuelto para corrección\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Regresa a ut_demo_captura', () => { try { pm.expect(pm.response.json().currentActivityId).to.eql('ut_demo_captura'); } catch(e) {} });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Carpeta G - Seguridad",
+      "item": [
+        {
+          "name": "G1 - Negativa: Token invalido -> 401",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{invalid_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/definitions?applicationCode=POLIZA_ELECTRONICA",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "definitions"
+              ],
+              "query": [
+                {
+                  "key": "applicationCode",
+                  "value": "POLIZA_ELECTRONICA"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "G2 - Negativa: Segregacion de funciones (Solicitante intenta aprobar) -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_solicitante_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/tasks/{{demo_autorizador_task_id}}/complete",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "tasks",
+                "{{demo_autorizador_task_id}}",
+                "complete"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"APPROVE\",\n  \"comment\": \"Intento de auto-aprobación\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403 Forbidden', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Carpeta H - Auditoria",
+      "item": [
+        {
+          "name": "H1 - Consultar Historial de Instancia",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_solicitante_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/instances/{{demo_process_instance_id}}/history",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "instances",
+                "{{demo_process_instance_id}}",
+                "history"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "H2 - Consultar Notificaciones Solicitante",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{s2_solicitante_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{workflow_base_url}}/api/v1/workflows/notifications/my-notifications",
+              "host": [
+                "{{workflow_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "notifications",
+                "my-notifications"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

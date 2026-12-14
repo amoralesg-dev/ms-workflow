@@ -6,9 +6,9 @@ spring:
           issuer-uri: ${OIDC_ISSUER_URI:http://localhost:8083/employee-portal}
           jwk-set-uri: ${OIDC_JWK_SET_URI:http://localhost:8083/employee-portal/oauth2/jwks}
   datasource:
-    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:rassini_workflow_db}?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:rassini_workflow_db}?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC&nullCatalogMeansCurrent=true
     username: ${DB_USER:root}
-    password: ${DB_PASSWORD:root}
+    password: ${DB_PASSWORD}
 
 cors:
   allowed-origins: "http://localhost:4200,http://localhost:4201,http://localhost:4205,http://localhost:4206"

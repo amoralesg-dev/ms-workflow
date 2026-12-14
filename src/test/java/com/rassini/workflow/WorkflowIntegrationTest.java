@@ -176,7 +176,7 @@ class WorkflowIntegrationTest {
                         .header("X-Service-Api-Key", SERVICE_KEY)
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].processDefinitionKey").value("EVALUACION_PROVEEDORES"));
+                .andExpect(jsonPath("$[*].processDefinitionKey", org.hamcrest.Matchers.hasItem("EVALUACION_PROVEEDORES")));
     }
 
     private WorkflowInstanceDTO completeActiveTask(String processInstanceId,
