@@ -124,8 +124,18 @@ class WorkflowSubstitutionIntegrationTest {
         String u1 = "titular_ciclo_1";
         String u2 = "titular_ciclo_2";
 
+        // Regla funcional aprobada: rechazar delegaciones programadas globales sin applicationCode
+        assertThrows(BusinessException.class, () ->
+                substitutionService.createSubstitution(CreateSubstitutionRequest.builder()
+                        .substituteUsername(u2)
+                        .startsAt(LocalDateTime.now().plusHours(1))
+                        .endsAt(LocalDateTime.now().plusHours(5))
+                        .reason("Delegación global prohibida")
+                        .build(), u1));
+
         WorkflowApproverSubstitutionDTO s1 = substitutionService.createSubstitution(CreateSubstitutionRequest.builder()
                 .substituteUsername(u2)
+                .applicationCode(APP)
                 .startsAt(LocalDateTime.now().plusHours(1))
                 .endsAt(LocalDateTime.now().plusHours(5))
                 .reason("Viaje de trabajo")
@@ -136,6 +146,7 @@ class WorkflowSubstitutionIntegrationTest {
         assertThrows(BusinessException.class, () ->
                 substitutionService.createSubstitution(CreateSubstitutionRequest.builder()
                         .substituteUsername(u1)
+                        .applicationCode(APP)
                         .startsAt(LocalDateTime.now().plusHours(1))
                         .endsAt(LocalDateTime.now().plusHours(5))
                         .reason("Ciclo prohibido")
@@ -149,6 +160,7 @@ class WorkflowSubstitutionIntegrationTest {
         // Expiración automática al consultar tras endsAt
         WorkflowApproverSubstitutionDTO s2 = substitutionService.createSubstitution(CreateSubstitutionRequest.builder()
                 .substituteUsername(u2)
+                .applicationCode(APP)
                 .startsAt(LocalDateTime.now().minusHours(2))
                 .endsAt(LocalDateTime.now().plusMinutes(10))
                 .reason("Suplencia corta")

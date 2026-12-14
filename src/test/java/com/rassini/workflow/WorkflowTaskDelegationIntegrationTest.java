@@ -161,13 +161,21 @@ class WorkflowTaskDelegationIntegrationTest {
                         .delegateAuthorities(ROLES_AUT)
                         .build(), AUT, ROLES_AUT));
 
-        // Usuario destino sin permiso compatible con candidateGroups es rechazado
+        // Segregación de funciones en reasignación administrativa: tampoco se puede reasignar al solicitante original
         assertThrows(AccessDeniedException.class, () ->
-                workflowService.delegateTask(taskId, DelegateWorkflowTaskRequest.builder()
-                        .delegateUsername("usuario_sin_permiso")
+                workflowService.reassignTask(taskId, ReassignWorkflowTaskRequest.builder()
+                        .newAssignee(SOL)
+                        .reason("Auto-aprobación por reasignación prohibida")
+                        .newAssigneeAuthorities(ROLES_AUT)
+                        .build(), "admin_wf", ROLES_ADMIN));
+
+        // En reasignación administrativa (no delegación temporal), un usuario destino sin permiso compatible con candidateGroups es rechazado
+        assertThrows(AccessDeniedException.class, () ->
+                workflowService.reassignTask(taskId, ReassignWorkflowTaskRequest.builder()
+                        .newAssignee("usuario_sin_permiso")
                         .reason("Sin rol CC")
-                        .delegateAuthorities(Set.of("POLIZA_EV_COMPRADOR"))
-                        .build(), AUT, ROLES_AUT));
+                        .newAssigneeAuthorities(Set.of("POLIZA_EV_COMPRADOR"))
+                        .build(), "admin_wf", ROLES_ADMIN));
 
         // Admin autorizado reasigna correctamente
         WorkflowTaskDelegationDTO reassigned = workflowService.reassignTask(taskId, ReassignWorkflowTaskRequest.builder()

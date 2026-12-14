@@ -203,8 +203,13 @@ class WorkflowSecurityIntegrationTest {
 
         mockMvc.perform(get("/api/v1/workflows/definitions").with(jwtSinPermisos))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(get("/api/v1/workflows/tasks/my-tasks").with(jwtSinPermisos))
+        mockMvc.perform(get("/api/v1/workflows/notifications").with(jwtSinPermisos))
                 .andExpect(status().isForbidden());
+        // my-tasks permite isAuthenticated() para soportar delegados temporales en Portal de Empleados,
+        // pero un usuario sin tareas asignadas ni delegadas únicamente recibe lista vacía (sin fuga de datos).
+        mockMvc.perform(get("/api/v1/workflows/tasks/my-tasks").with(jwtSinPermisos))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$").isEmpty());
     }
 
     @Test
