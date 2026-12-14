@@ -373,11 +373,40 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
             }
 
             List<String> candidateGroups = getTaskCandidateGroups(task.getId());
-            if (canUserAccessTask(task, candidateGroups, username, normalizedRoles, link.getCostCenterCode(), costCenterCode)) {
+            if (canUserAccessTask(task, candidateGroups, username, normalizedRoles, link.getCostCenterCode(), costCenterCode)
+                    || hasValidActiveDelegationForInbox(task, username, link.getCostCenterCode(), costCenterCode)) {
                 result.add(toTaskDTO(task, link, candidateGroups));
             }
         }
         return applyPagination(result, page, size);
+    }
+
+    private boolean hasValidActiveDelegationForInbox(Task task, String username, String instanceCostCenter, String filterCostCenter) {
+        if (username == null || username.isBlank()) {
+            return false;
+        }
+        if (filterCostCenter != null && !filterCostCenter.isBlank()
+                && instanceCostCenter != null && !filterCostCenter.trim().equalsIgnoreCase(instanceCostCenter)) {
+            return false;
+        }
+        Optional<WorkflowTaskDelegation> activeOpt =
+                delegationRepository.findFirstByTaskIdAndStatusOrderByCreatedAtDesc(task.getId(), "ACTIVE");
+        if (activeOpt.isEmpty()) {
+            return false;
+        }
+        WorkflowTaskDelegation active = activeOpt.get();
+        if (active.getDelegatedTo() == null || !active.getDelegatedTo().equalsIgnoreCase(username)) {
+            return false;
+        }
+        if (active.getExpiresAt() != null && !active.getExpiresAt().isAfter(LocalDateTime.now())) {
+            return false;
+        }
+        try {
+            delegateIdentityValidationService.assertActiveIamUser(username);
+            return true;
+        } catch (AccessDeniedException ex) {
+            return false;
+        }
     }
 
     @Override

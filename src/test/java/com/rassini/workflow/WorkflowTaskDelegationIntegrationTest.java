@@ -187,4 +187,41 @@ class WorkflowTaskDelegationIntegrationTest {
         assertEquals("ACTIVE", reassigned.getStatus());
         assertEquals(SUPLENTE, reassigned.getDelegatedTo());
     }
+
+    @Test
+    void bandejaSustituto_muestraSoloDelegacionVigenteYOcultaTrasRevocarOVencer() {
+        String sustitutoSinRol = "s2_comprador_inbox";
+        Set<String> rolesComprador = Set.of("POLIZA_EV_COMPRADOR", "WORKFLOW_TAREA_COMPLETAR");
+
+        // 1. Delegación activa: sustituto sin rol CC ve la tarea; tercero no la ve
+        String taskId1 = startAndAdvanceToAuthorization("DEL-INBOX-001");
+        workflowService.delegateTask(taskId1, DelegateWorkflowTaskRequest.builder()
+                .delegateUsername(sustitutoSinRol)
+                .reason("Ausencia puntual bandeja")
+                .build(), AUT, ROLES_AUT);
+
+        var inboxSustituto = workflowService.getMyTasks(sustitutoSinRol, rolesComprador, null, "POLIZA_ELECTRONICA");
+        assertEquals(1, inboxSustituto.stream().filter(t -> taskId1.equals(t.getTaskId())).count());
+        var inboxTercero = workflowService.getMyTasks("tercero_ajeno", rolesComprador, null, "POLIZA_ELECTRONICA");
+        assertTrue(inboxTercero.stream().noneMatch(t -> taskId1.equals(t.getTaskId())));
+
+        // 2. Tras revocar: sustituto deja de ver la tarea
+        workflowService.revokeDelegation(taskId1, RevokeDelegationRequest.builder().reason("Revocada").build(), AUT, ROLES_AUT);
+        var inboxTrasRevocar = workflowService.getMyTasks(sustitutoSinRol, rolesComprador, null, "POLIZA_ELECTRONICA");
+        assertTrue(inboxTrasRevocar.stream().noneMatch(t -> taskId1.equals(t.getTaskId())));
+
+        // 3. Delegación vencida: sustituto deja de ver la tarea
+        String taskId2 = startAndAdvanceToAuthorization("DEL-INBOX-002");
+        WorkflowTaskDelegationDTO del2 = workflowService.delegateTask(taskId2, DelegateWorkflowTaskRequest.builder()
+                .delegateUsername(sustitutoSinRol)
+                .expiresAt(LocalDateTime.now().plusMinutes(5))
+                .reason("Delegación corta")
+                .build(), AUT, ROLES_AUT);
+        WorkflowTaskDelegation entity2 = delegationRepository.findById(del2.getId()).orElseThrow();
+        entity2.setExpiresAt(LocalDateTime.now().minusMinutes(1));
+        delegationRepository.saveAndFlush(entity2);
+
+        var inboxTrasVencer = workflowService.getMyTasks(sustitutoSinRol, rolesComprador, null, "POLIZA_ELECTRONICA");
+        assertTrue(inboxTrasVencer.stream().noneMatch(t -> taskId2.equals(t.getTaskId())));
+    }
 }
