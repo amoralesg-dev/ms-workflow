@@ -6,9 +6,34 @@ spring:
           issuer-uri: ${OIDC_ISSUER_URI:http://localhost:8083/employee-portal}
           jwk-set-uri: ${OIDC_JWK_SET_URI:http://localhost:8083/employee-portal/oauth2/jwks}
   datasource:
-    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:rassini_workflow_db}?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC&nullCatalogMeansCurrent=true
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:rassini_workflow_db}?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC&nullCatalogMeansCurrent=true&characterEncoding=UTF-8
     username: ${DB_USER:root}
     password: ${DB_PASSWORD}
+  mail:
+    host: ${EMAIL_HOST:smtp.office365.com}
+    port: ${EMAIL_PORT:587}
+    username: ${EMAIL_USERNAME:botrss@rassini.com}
+    password: ${EMAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          connectiontimeout: 10000
+          timeout: 10000
+          writetimeout: 10000
+
+app:
+  workflow:
+    notifications:
+      portal-base-url: ${WORKFLOW_PORTAL_BASE_URL:http://localhost:4200/employee-portal}
+      approvals-path: ${WORKFLOW_APPROVALS_PATH:/workflows/mis-aprobaciones}
+      email:
+        transport: ${WORKFLOW_EMAIL_TRANSPORT:simulated}
+        override-to: ${WORKFLOW_EMAIL_OVERRIDE_TO:}
+        subject-prefix: ${WORKFLOW_EMAIL_SUBJECT_PREFIX:[PRUEBA LOCAL - WORKFLOW V2]}
 
 cors:
   allowed-origins: "http://localhost:4200,http://localhost:4201,http://localhost:4205,http://localhost:4206"

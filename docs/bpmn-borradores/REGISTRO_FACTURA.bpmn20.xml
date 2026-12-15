@@ -1,290 +1,713 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
-             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-             xmlns:flowable="http://flowable.org/bpmn"
-             xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
-             xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC"
-             xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI"
-             targetNamespace="http://www.rassini.com/bpmn/poliza">
-
-    <!-- BORRADOR FIEL AL MASTER PROVEEDORES (NO DESPLEGAR AUN): REGISTRO_FACTURA -->
-    <!-- Continuidad hacia Portal CxP ocurre en proceso/sistema independiente tras st_exportar_registros_pagos -->
-    <process id="REGISTRO_FACTURA" name="Registro de Factura (Borrador Master)" isExecutable="true">
-
-        <startEvent id="start_registro_factura" name="Inicio Registro Factura"/>
-
-        <!-- 1. Registro de Solicitud -->
-        <userTask id="ut_registro_solicitud"
-                  name="Registro de Solicitud"
-                  flowable:assignee="${requestedBy}"
-                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
-            <documentation>Carril Solicitante: Registro formal de la solicitud a partir del prerregistro de factura.</documentation>
-        </userTask>
-
-        <!-- 2. Decision: ¿Rol Especial? (primer filtro) -->
-        <exclusiveGateway id="gw_rol_especial_inicial" name="¿Rol Especial?"/>
-
-        <!-- 3. Compara Factura vs OC -->
-        <serviceTask id="st_compara_factura_vs_oc"
-                     name="Compara Factura vs OC"
-                     flowable:delegateExpression="${workflowAutoStepDelegate}">
-            <documentation>ms-poliza-electronica compara Factura vs OC (reglas de tolerancia pendientes en NEG-01).</documentation>
-        </serviceTask>
-
-        <exclusiveGateway id="gw_coincide_factura_oc" name="¿Coincide Factura vs OC?"/>
-
-        <!-- 4. Revision Comprador (cuando hay diferencia Factura vs OC) -->
-        <userTask id="ut_revision_comprador"
-                  name="Revisión Comprador"
-                  flowable:candidateGroups="POLIZA_EV_COMPRADOR">
-            <documentation>Carril Compras: Revisión de discrepancias entre Factura y OC. Acciones: APPROVE, REJECT, RETURN.</documentation>
-        </userTask>
-
-        <exclusiveGateway id="gw_decision_comprador" name="Decisión Revisión Comprador"/>
-
-        <!-- 5. Decision: ¿OC Abierta? -->
-        <exclusiveGateway id="gw_oc_abierta" name="¿OC Abierta?"/>
-
-        <!-- 6. Seleccion o creacion de partida presupuestada -->
-        <userTask id="ut_seleccion_creacion_partida_ppto"
-                  name="Selección o Creación de Partida Presupuestada"
-                  flowable:assignee="${requestedBy}"
-                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
-            <documentation>Carril Solicitante: Selección o creación de partida presupuestal cuando aplica (OC abierta / sin partida).</documentation>
-        </userTask>
-
-        <!-- 7. Aprobacion Jefe CC -->
-        <userTask id="ut_aprobacion_jefe_cc"
-                  name="Aprobación Jefe CC"
-                  flowable:candidateGroups="POLIZA_EV_AUT_JEFE_CC">
-            <documentation>Carril Jefe CC: Aprobación de centro de costos. Acciones: APPROVE, REJECT, RETURN.</documentation>
-        </userTask>
-
-        <exclusiveGateway id="gw_decision_jefe_cc" name="Decisión Jefe CC"/>
-
-        <!-- 8. Decision: ¿Rol Especial? (segundo filtro) -->
-        <exclusiveGateway id="gw_rol_especial_ppto" name="¿Rol Especial? (Post-CC)"/>
-
-        <!-- 9. Decision: ¿Excede PPTO? -->
-        <exclusiveGateway id="gw_excede_ppto" name="¿Excede PPTO?"/>
-
-        <!-- 10. Autorizacion Especial -->
-        <userTask id="ut_autorizacion_especial"
-                  name="Autorización Especial"
-                  flowable:candidateGroups="POLIZA_EV_AUT_ESPECIAL">
-            <documentation>Carril Autorización Especial: Aprobación cuando excede presupuesto. Acciones: APPROVE, REJECT, RETURN.</documentation>
-        </userTask>
-
-        <exclusiveGateway id="gw_decision_aut_especial" name="Decisión Autorización Especial"/>
-
-        <!-- 11. VoBo Contraloria -->
-        <userTask id="ut_vobo_contraloria"
-                  name="VoBo Contraloría"
-                  flowable:candidateGroups="POLIZA_EV_AUT_CONTRALORIA">
-            <documentation>Carril Contraloría: VoBo contable y presupuestal. Acciones: APPROVE, REJECT, RETURN.</documentation>
-        </userTask>
-
-        <exclusiveGateway id="gw_decision_contraloria" name="Decisión VoBo Contraloría"/>
-
-        <!-- 12. VoBo Direccion -->
-        <userTask id="ut_vobo_direccion"
-                  name="VoBo Dirección"
-                  flowable:candidateGroups="POLIZA_EV_AUT_ESPECIAL">
-            <documentation>Carril Dirección: VoBo Dirección [Pendiente confirmar permiso IAM dedicado en NEG-03]. Acciones: APPROVE, REJECT, RETURN.</documentation>
-        </userTask>
-
-        <exclusiveGateway id="gw_decision_direccion" name="Decisión VoBo Dirección"/>
-
-        <!-- 13. Cambios de estatus -->
-        <serviceTask id="st_cambios_estatus"
-                     name="Cambios de Estatus"
-                     flowable:delegateExpression="${workflowAutoStepDelegate}">
-            <documentation>Actualización de estatus de solicitud en ms-poliza-electronica.</documentation>
-        </serviceTask>
-
-        <!-- 14. Registro QAD -->
-        <serviceTask id="st_registro_qad"
-                     name="Registro QAD"
-                     flowable:delegateExpression="${workflowAutoStepDelegate}">
-            <documentation>Registro contable de factura/póliza en ERP QAD.</documentation>
-        </serviceTask>
-
-        <!-- 15. Exportacion de registros a Pagos (continuidad a Portal CxP fuera de esta instancia) -->
-        <serviceTask id="st_exportar_registros_pagos"
-                     name="Exportación de Registros a Pagos (ms-pagos / Portal CxP)"
-                     flowable:delegateExpression="${workflowAutoStepDelegate}">
-            <documentation>Exportación a ms-pagos para continuidad independiente en Portal CxP.</documentation>
-        </serviceTask>
-
-        <endEvent id="end_factura_exportada_pagos" name="Fin Registro Factura (Exportada a Pagos)"/>
-        <endEvent id="end_registro_rechazado" name="Fin Registro Rechazado"/>
-
-        <!-- Secuencias -->
-        <sequenceFlow id="sf_rf_01" sourceRef="start_registro_factura" targetRef="ut_registro_solicitud"/>
-        <sequenceFlow id="sf_rf_02" sourceRef="ut_registro_solicitud" targetRef="gw_rol_especial_inicial"/>
-
-        <sequenceFlow id="sf_rf_03_esp" name="Rol Especial = Sí" sourceRef="gw_rol_especial_inicial" targetRef="ut_vobo_contraloria">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${esRolEspecial == true}]]></conditionExpression>
-        </sequenceFlow>
-        <sequenceFlow id="sf_rf_04_std" name="Rol Especial = No" sourceRef="gw_rol_especial_inicial" targetRef="st_compara_factura_vs_oc">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${esRolEspecial == false}]]></conditionExpression>
-        </sequenceFlow>
-
-        <sequenceFlow id="sf_rf_05" sourceRef="st_compara_factura_vs_oc" targetRef="gw_coincide_factura_oc"/>
-        <sequenceFlow id="sf_rf_06_ok" name="Coincide" sourceRef="gw_coincide_factura_oc" targetRef="gw_oc_abierta">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${coincideFacturaOc == true}]]></conditionExpression>
-        </sequenceFlow>
-        <sequenceFlow id="sf_rf_07_dif" name="Con Diferencias" sourceRef="gw_coincide_factura_oc" targetRef="ut_revision_comprador">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${coincideFacturaOc == false}]]></conditionExpression>
-        </sequenceFlow>
-
-        <sequenceFlow id="sf_rf_08" sourceRef="ut_revision_comprador" targetRef="gw_decision_comprador"/>
-        <sequenceFlow id="sf_rf_09_ok" name="APPROVE" sourceRef="gw_decision_comprador" targetRef="gw_oc_abierta">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${lastAction == 'APPROVE'}]]></conditionExpression>
-        </sequenceFlow>
-        <sequenceFlow id="sf_rf_10_rej" name="REJECT" sourceRef="gw_decision_comprador" targetRef="end_registro_rechazado">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${lastAction == 'REJECT'}]]></conditionExpression>
-        </sequenceFlow>
-        <sequenceFlow id="sf_rf_11_ret" name="RETURN" sourceRef="gw_decision_comprador" targetRef="ut_registro_solicitud">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${lastAction == 'RETURN'}]]></conditionExpression>
-        </sequenceFlow>
-
-        <sequenceFlow id="sf_rf_12_abierta" name="OC Abierta = Sí" sourceRef="gw_oc_abierta" targetRef="ut_seleccion_creacion_partida_ppto">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${ocAbierta == true}]]></conditionExpression>
-        </sequenceFlow>
-        <sequenceFlow id="sf_rf_13_cerrada" name="OC Abierta = No" sourceRef="gw_oc_abierta" targetRef="ut_aprobacion_jefe_cc">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${ocAbierta == false}]]></conditionExpression>
-        </sequenceFlow>
-
-        <sequenceFlow id="sf_rf_14" sourceRef="ut_seleccion_creacion_partida_ppto" targetRef="ut_aprobacion_jefe_cc"/>
-        <sequenceFlow id="sf_rf_15" sourceRef="ut_aprobacion_jefe_cc" targetRef="gw_decision_jefe_cc"/>
-
-        <sequenceFlow id="sf_rf_16_ok" name="APPROVE" sourceRef="gw_decision_jefe_cc" targetRef="gw_rol_especial_ppto">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${lastAction == 'APPROVE'}]]></conditionExpression>
-        </sequenceFlow>
-        <sequenceFlow id="sf_rf_17_rej" name="REJECT" sourceRef="gw_decision_jefe_cc" targetRef="end_registro_rechazado">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${lastAction == 'REJECT'}]]></conditionExpression>
-        </sequenceFlow>
-        <sequenceFlow id="sf_rf_18_ret" name="RETURN" sourceRef="gw_decision_jefe_cc" targetRef="ut_registro_solicitud">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${lastAction == 'RETURN'}]]></conditionExpression>
-        </sequenceFlow>
-
-        <sequenceFlow id="sf_rf_19_esp" name="Rol Especial = Sí" sourceRef="gw_rol_especial_ppto" targetRef="ut_vobo_contraloria">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${esRolEspecial == true}]]></conditionExpression>
-        </sequenceFlow>
-        <sequenceFlow id="sf_rf_20_std" name="Rol Especial = No" sourceRef="gw_rol_especial_ppto" targetRef="gw_excede_ppto">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${esRolEspecial == false}]]></conditionExpression>
-        </sequenceFlow>
-
-        <sequenceFlow id="sf_rf_21_exc" name="Excede PPTO = Sí" sourceRef="gw_excede_ppto" targetRef="ut_autorizacion_especial">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${excedePpto == true}]]></conditionExpression>
-        </sequenceFlow>
-        <sequenceFlow id="sf_rf_22_ok" name="Excede PPTO = No" sourceRef="gw_excede_ppto" targetRef="ut_vobo_contraloria">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${excedePpto == false}]]></conditionExpression>
-        </sequenceFlow>
-
-        <sequenceFlow id="sf_rf_23" sourceRef="ut_autorizacion_especial" targetRef="gw_decision_aut_especial"/>
-        <sequenceFlow id="sf_rf_24_ok" name="APPROVE" sourceRef="gw_decision_aut_especial" targetRef="ut_vobo_contraloria">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${lastAction == 'APPROVE'}]]></conditionExpression>
-        </sequenceFlow>
-        <sequenceFlow id="sf_rf_25_rej" name="REJECT" sourceRef="gw_decision_aut_especial" targetRef="end_registro_rechazado">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${lastAction == 'REJECT'}]]></conditionExpression>
-        </sequenceFlow>
-        <sequenceFlow id="sf_rf_26_ret" name="RETURN" sourceRef="gw_decision_aut_especial" targetRef="ut_registro_solicitud">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${lastAction == 'RETURN'}]]></conditionExpression>
-        </sequenceFlow>
-
-        <sequenceFlow id="sf_rf_27" sourceRef="ut_vobo_contraloria" targetRef="gw_decision_contraloria"/>
-        <sequenceFlow id="sf_rf_28_ok" name="APPROVE" sourceRef="gw_decision_contraloria" targetRef="ut_vobo_direccion">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${lastAction == 'APPROVE'}]]></conditionExpression>
-        </sequenceFlow>
-        <sequenceFlow id="sf_rf_29_rej" name="REJECT" sourceRef="gw_decision_contraloria" targetRef="end_registro_rechazado">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${lastAction == 'REJECT'}]]></conditionExpression>
-        </sequenceFlow>
-        <sequenceFlow id="sf_rf_30_ret" name="RETURN" sourceRef="gw_decision_contraloria" targetRef="ut_registro_solicitud">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${lastAction == 'RETURN'}]]></conditionExpression>
-        </sequenceFlow>
-
-        <sequenceFlow id="sf_rf_31" sourceRef="ut_vobo_direccion" targetRef="gw_decision_direccion"/>
-        <sequenceFlow id="sf_rf_32_ok" name="APPROVE" sourceRef="gw_decision_direccion" targetRef="st_cambios_estatus">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${lastAction == 'APPROVE'}]]></conditionExpression>
-        </sequenceFlow>
-        <sequenceFlow id="sf_rf_33_rej" name="REJECT" sourceRef="gw_decision_direccion" targetRef="end_registro_rechazado">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${lastAction == 'REJECT'}]]></conditionExpression>
-        </sequenceFlow>
-        <sequenceFlow id="sf_rf_34_ret" name="RETURN" sourceRef="gw_decision_direccion" targetRef="ut_registro_solicitud">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${lastAction == 'RETURN'}]]></conditionExpression>
-        </sequenceFlow>
-
-        <sequenceFlow id="sf_rf_35" sourceRef="st_cambios_estatus" targetRef="st_registro_qad"/>
-        <sequenceFlow id="sf_rf_36" sourceRef="st_registro_qad" targetRef="st_exportar_registros_pagos"/>
-        <sequenceFlow id="sf_rf_37" sourceRef="st_exportar_registros_pagos" targetRef="end_factura_exportada_pagos"/>
-    </process>
-
-    <bpmndi:BPMNDiagram id="BPMNDiagram_REGISTRO_FACTURA">
-        <bpmndi:BPMNPlane id="BPMNPlane_REGISTRO_FACTURA" bpmnElement="REGISTRO_FACTURA">
-            <bpmndi:BPMNShape id="sh_start_registro_factura" bpmnElement="start_registro_factura"><omgdc:Bounds x="30" y="182" width="36" height="36"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_ut_registro_solicitud" bpmnElement="ut_registro_solicitud"><omgdc:Bounds x="100" y="160" width="130" height="80"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_gw_rol_especial_inicial" bpmnElement="gw_rol_especial_inicial" isMarkerVisible="true"><omgdc:Bounds x="260" y="175" width="50" height="50"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_st_compara_factura_vs_oc" bpmnElement="st_compara_factura_vs_oc"><omgdc:Bounds x="340" y="160" width="130" height="80"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_gw_coincide_factura_oc" bpmnElement="gw_coincide_factura_oc" isMarkerVisible="true"><omgdc:Bounds x="500" y="175" width="50" height="50"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_ut_revision_comprador" bpmnElement="ut_revision_comprador"><omgdc:Bounds x="580" y="50" width="130" height="70"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_gw_decision_comprador" bpmnElement="gw_decision_comprador" isMarkerVisible="true"><omgdc:Bounds x="740" y="60" width="50" height="50"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_gw_oc_abierta" bpmnElement="gw_oc_abierta" isMarkerVisible="true"><omgdc:Bounds x="820" y="175" width="50" height="50"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_ut_seleccion_creacion_partida_ppto" bpmnElement="ut_seleccion_creacion_partida_ppto"><omgdc:Bounds x="900" y="50" width="140" height="70"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_ut_aprobacion_jefe_cc" bpmnElement="ut_aprobacion_jefe_cc"><omgdc:Bounds x="1070" y="160" width="130" height="80"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_gw_decision_jefe_cc" bpmnElement="gw_decision_jefe_cc" isMarkerVisible="true"><omgdc:Bounds x="1230" y="175" width="50" height="50"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_gw_rol_especial_ppto" bpmnElement="gw_rol_especial_ppto" isMarkerVisible="true"><omgdc:Bounds x="1310" y="175" width="50" height="50"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_gw_excede_ppto" bpmnElement="gw_excede_ppto" isMarkerVisible="true"><omgdc:Bounds x="1390" y="175" width="50" height="50"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_ut_autorizacion_especial" bpmnElement="ut_autorizacion_especial"><omgdc:Bounds x="1470" y="50" width="130" height="70"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_gw_decision_aut_especial" bpmnElement="gw_decision_aut_especial" isMarkerVisible="true"><omgdc:Bounds x="1630" y="60" width="50" height="50"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_ut_vobo_contraloria" bpmnElement="ut_vobo_contraloria"><omgdc:Bounds x="1710" y="160" width="130" height="80"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_gw_decision_contraloria" bpmnElement="gw_decision_contraloria" isMarkerVisible="true"><omgdc:Bounds x="1870" y="175" width="50" height="50"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_ut_vobo_direccion" bpmnElement="ut_vobo_direccion"><omgdc:Bounds x="1950" y="160" width="130" height="80"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_gw_decision_direccion" bpmnElement="gw_decision_direccion" isMarkerVisible="true"><omgdc:Bounds x="2110" y="175" width="50" height="50"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_st_cambios_estatus" bpmnElement="st_cambios_estatus"><omgdc:Bounds x="2190" y="160" width="120" height="80"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_st_registro_qad" bpmnElement="st_registro_qad"><omgdc:Bounds x="2340" y="160" width="120" height="80"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_st_exportar_registros_pagos" bpmnElement="st_exportar_registros_pagos"><omgdc:Bounds x="2490" y="160" width="140" height="80"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_end_factura_exportada_pagos" bpmnElement="end_factura_exportada_pagos"><omgdc:Bounds x="2660" y="182" width="36" height="36"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_end_registro_rechazado" bpmnElement="end_registro_rechazado"><omgdc:Bounds x="2660" y="62" width="36" height="36"/></bpmndi:BPMNShape>
-
-            <bpmndi:BPMNEdge id="ed_sf_rf_01" bpmnElement="sf_rf_01"><omgdi:waypoint x="66" y="200"/><omgdi:waypoint x="100" y="200"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_02" bpmnElement="sf_rf_02"><omgdi:waypoint x="230" y="200"/><omgdi:waypoint x="260" y="200"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_03_esp" bpmnElement="sf_rf_03_esp"><omgdi:waypoint x="285" y="225"/><omgdi:waypoint x="285" y="290"/><omgdi:waypoint x="1775" y="290"/><omgdi:waypoint x="1775" y="240"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_04_std" bpmnElement="sf_rf_04_std"><omgdi:waypoint x="310" y="200"/><omgdi:waypoint x="340" y="200"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_05" bpmnElement="sf_rf_05"><omgdi:waypoint x="470" y="200"/><omgdi:waypoint x="500" y="200"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_06_ok" bpmnElement="sf_rf_06_ok"><omgdi:waypoint x="550" y="200"/><omgdi:waypoint x="820" y="200"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_07_dif" bpmnElement="sf_rf_07_dif"><omgdi:waypoint x="525" y="175"/><omgdi:waypoint x="525" y="85"/><omgdi:waypoint x="580" y="85"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_08" bpmnElement="sf_rf_08"><omgdi:waypoint x="710" y="85"/><omgdi:waypoint x="740" y="85"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_09_ok" bpmnElement="sf_rf_09_ok"><omgdi:waypoint x="765" y="110"/><omgdi:waypoint x="765" y="200"/><omgdi:waypoint x="820" y="200"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_10_rej" bpmnElement="sf_rf_10_rej"><omgdi:waypoint x="790" y="85"/><omgdi:waypoint x="2660" y="80"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_11_ret" bpmnElement="sf_rf_11_ret"><omgdi:waypoint x="765" y="60"/><omgdi:waypoint x="765" y="20"/><omgdi:waypoint x="165" y="20"/><omgdi:waypoint x="165" y="160"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_12_abierta" bpmnElement="sf_rf_12_abierta"><omgdi:waypoint x="845" y="175"/><omgdi:waypoint x="845" y="85"/><omgdi:waypoint x="900" y="85"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_13_cerrada" bpmnElement="sf_rf_13_cerrada"><omgdi:waypoint x="870" y="200"/><omgdi:waypoint x="1070" y="200"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_14" bpmnElement="sf_rf_14"><omgdi:waypoint x="1040" y="85"/><omgdi:waypoint x="1135" y="85"/><omgdi:waypoint x="1135" y="160"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_15" bpmnElement="sf_rf_15"><omgdi:waypoint x="1200" y="200"/><omgdi:waypoint x="1230" y="200"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_16_ok" bpmnElement="sf_rf_16_ok"><omgdi:waypoint x="1280" y="200"/><omgdi:waypoint x="1310" y="200"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_17_rej" bpmnElement="sf_rf_17_rej"><omgdi:waypoint x="1255" y="175"/><omgdi:waypoint x="1255" y="80"/><omgdi:waypoint x="2660" y="80"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_18_ret" bpmnElement="sf_rf_18_ret"><omgdi:waypoint x="1255" y="225"/><omgdi:waypoint x="1255" y="310"/><omgdi:waypoint x="165" y="310"/><omgdi:waypoint x="165" y="240"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_19_esp" bpmnElement="sf_rf_19_esp"><omgdi:waypoint x="1335" y="225"/><omgdi:waypoint x="1335" y="275"/><omgdi:waypoint x="1775" y="275"/><omgdi:waypoint x="1775" y="240"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_20_std" bpmnElement="sf_rf_20_std"><omgdi:waypoint x="1360" y="200"/><omgdi:waypoint x="1390" y="200"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_21_exc" bpmnElement="sf_rf_21_exc"><omgdi:waypoint x="1415" y="175"/><omgdi:waypoint x="1415" y="85"/><omgdi:waypoint x="1470" y="85"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_22_ok" bpmnElement="sf_rf_22_ok"><omgdi:waypoint x="1440" y="200"/><omgdi:waypoint x="1710" y="200"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_23" bpmnElement="sf_rf_23"><omgdi:waypoint x="1600" y="85"/><omgdi:waypoint x="1630" y="85"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_24_ok" bpmnElement="sf_rf_24_ok"><omgdi:waypoint x="1655" y="110"/><omgdi:waypoint x="1655" y="200"/><omgdi:waypoint x="1710" y="200"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_25_rej" bpmnElement="sf_rf_25_rej"><omgdi:waypoint x="1680" y="85"/><omgdi:waypoint x="2660" y="80"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_26_ret" bpmnElement="sf_rf_26_ret"><omgdi:waypoint x="1655" y="60"/><omgdi:waypoint x="1655" y="20"/><omgdi:waypoint x="165" y="20"/><omgdi:waypoint x="165" y="160"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_27" bpmnElement="sf_rf_27"><omgdi:waypoint x="1840" y="200"/><omgdi:waypoint x="1870" y="200"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_28_ok" bpmnElement="sf_rf_28_ok"><omgdi:waypoint x="1920" y="200"/><omgdi:waypoint x="1950" y="200"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_29_rej" bpmnElement="sf_rf_29_rej"><omgdi:waypoint x="1895" y="175"/><omgdi:waypoint x="1895" y="80"/><omgdi:waypoint x="2660" y="80"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_30_ret" bpmnElement="sf_rf_30_ret"><omgdi:waypoint x="1895" y="225"/><omgdi:waypoint x="1895" y="325"/><omgdi:waypoint x="165" y="325"/><omgdi:waypoint x="165" y="240"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_31" bpmnElement="sf_rf_31"><omgdi:waypoint x="2080" y="200"/><omgdi:waypoint x="2110" y="200"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_32_ok" bpmnElement="sf_rf_32_ok"><omgdi:waypoint x="2160" y="200"/><omgdi:waypoint x="2190" y="200"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_33_rej" bpmnElement="sf_rf_33_rej"><omgdi:waypoint x="2135" y="175"/><omgdi:waypoint x="2135" y="80"/><omgdi:waypoint x="2660" y="80"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_34_ret" bpmnElement="sf_rf_34_ret"><omgdi:waypoint x="2135" y="225"/><omgdi:waypoint x="2135" y="340"/><omgdi:waypoint x="165" y="340"/><omgdi:waypoint x="165" y="240"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_35" bpmnElement="sf_rf_35"><omgdi:waypoint x="2310" y="200"/><omgdi:waypoint x="2340" y="200"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_36" bpmnElement="sf_rf_36"><omgdi:waypoint x="2460" y="200"/><omgdi:waypoint x="2490" y="200"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_rf_37" bpmnElement="sf_rf_37"><omgdi:waypoint x="2630" y="200"/><omgdi:waypoint x="2660" y="200"/></bpmndi:BPMNEdge>
-        </bpmndi:BPMNPlane>
-    </bpmndi:BPMNDiagram>
+<?xml version='1.0' encoding='utf-8'?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:flowable="http://flowable.org/bpmn" xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC" xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" targetNamespace="http://www.rassini.com/bpmn/poliza">
+  <process id="REGISTRO_FACTURA" name="Registro de Factura (Borrador Master)" isExecutable="true">
+    
+    <!-- ==================================================
+         VISTA: RF-01
+         NOMBRE: Bandeja de registro
+         FLUJO: REGISTRO_FACTURA
+         RESPONSABLE: D1
+         SPRINT: S07
+         ACTOR: Usuario interno autorizado
+         ACTIVIDADES:
+       - Inicio Registro Factura
+       - Registro de Solicitud
+       - ¿Rol Especial?
+         REFERENCIA: prototipo_poliza_electronica_v3.html
+         ================================================== -->
+    <startEvent id="start_registro_factura" name="Inicio Registro Factura">
+      <documentation>
+        Vista: RF-01
+        Nombre: Bandeja de registro
+        Actor: Usuario interno autorizado
+        Accion: Iniciar REGISTRO_FACTURA desde Bandeja de registro (UI)
+        Responsable: D1
+        Sprint: S07
+      </documentation>
+    </startEvent>
+    <userTask id="ut_registro_solicitud" name="Registro de Solicitud" flowable:assignee="${requestedBy}" flowable:candidateGroups="POLIZA_RF_REGISTRAR_SOLICITUD" flowable:formKey="RF-01">
+      <documentation>
+        Vista: RF-01
+        Nombre: Bandeja de registro
+        Actor: Usuario interno autorizado
+        Accion: Registrar solicitud de pago y evaluar marca de rol especial
+        Responsable: D1
+        Sprint: S07
+      </documentation>
+    </userTask>
+    <exclusiveGateway id="gw_rol_especial_inicial" name="¿Rol Especial?">
+      <documentation>
+        Vista: RF-01
+        Nombre: Bandeja de registro
+        Actor: Sistema (Compuerta)
+        Accion: Evaluar rolEspecial (omite 2-Way Match solo según regla de negocio confirmada)
+        Responsable: D1
+        Sprint: S07
+      </documentation>
+    </exclusiveGateway>
+    
+    <!-- ==================================================
+         VISTA: RF-02
+         NOMBRE: Conciliación Factura vs. OC
+         FLUJO: REGISTRO_FACTURA
+         RESPONSABLE: D1
+         SPRINT: S07
+         ACTOR: Usuario interno / Comprador
+         ACTIVIDADES:
+       - Compara Factura vs OC
+       - ¿Coincide Factura vs OC?
+       - Revisión Comprador
+       - Decisión Revisión Comprador
+       - ¿OC Abierta?
+         REFERENCIA: prototipo_poliza_electronica_v3.html
+         ================================================== -->
+    <serviceTask id="st_compara_factura_vs_oc" name="Compara Factura vs OC" flowable:delegateExpression="${workflowAutoStepDelegate}">
+      <documentation>
+        Vista: RF-02
+        Nombre: Conciliación Factura vs. OC
+        Actor: Sistema (Automático)
+        Accion: Actividad interna: ejecutar conciliación 2-Way Match (Factura vs. OC, sin recepción)
+        Responsable: D1
+        Sprint: S07
+      </documentation>
+    </serviceTask>
+    <exclusiveGateway id="gw_coincide_factura_oc" name="¿Coincide Factura vs OC?">
+      <documentation>
+        Vista: RF-02
+        Nombre: Conciliación Factura vs. OC
+        Actor: Sistema (Compuerta)
+        Accion: Evaluar coincideFacturaOc (true -&gt; gw_oc_abierta, false -&gt; revisión comprador)
+        Responsable: D1
+        Sprint: S07
+      </documentation>
+    </exclusiveGateway>
+    <userTask id="ut_revision_comprador" name="Revisión Comprador" flowable:candidateGroups="POLIZA_RF_REVISION_COMPRADOR" flowable:formKey="RF-02">
+      <documentation>
+        Vista: RF-02
+        Nombre: Conciliación Factura vs. OC
+        Actor: Comprador
+        Accion: Revisar discrepancias 2-Way Match o estado de OC cerrada
+        Responsable: D1
+        Sprint: S07
+      </documentation>
+    </userTask>
+    <exclusiveGateway id="gw_decision_comprador" name="Decisión Revisión Comprador">
+      <documentation>
+        Vista: RF-02
+        Nombre: Conciliación Factura vs. OC
+        Actor: Sistema (Compuerta)
+        Accion: Evaluar decisión del Comprador (APPROVE/RETURN/REJECT)
+        Responsable: D1
+        Sprint: S07
+      </documentation>
+    </exclusiveGateway>
+    <exclusiveGateway id="gw_oc_abierta" name="¿OC Abierta?">
+      <documentation>
+        Vista: RF-02
+        Nombre: Conciliación Factura vs. OC
+        Actor: Sistema (Compuerta)
+        Accion: Evaluar si la OC está abierta (ocAbierta == true -&gt; RF-03, false -&gt; comprador)
+        Responsable: D1
+        Sprint: S07
+      </documentation>
+    </exclusiveGateway>
+    
+    <!-- ==================================================
+         VISTA: RF-03
+         NOMBRE: Partida y presupuesto
+         FLUJO: REGISTRO_FACTURA
+         RESPONSABLE: D1
+         SPRINT: S07
+         ACTOR: Usuario interno autorizado
+         ACTIVIDADES:
+       - Selección o Creación de Partida Presupuestada
+         REFERENCIA: prototipo_poliza_electronica_v3.html
+         ================================================== -->
+    <userTask id="ut_seleccion_creacion_partida_ppto" name="Selección o Creación de Partida Presupuestada" flowable:assignee="${requestedBy}" flowable:candidateGroups="POLIZA_RF_PARTIDA_SELECCIONAR" flowable:formKey="RF-03">
+      <documentation>
+        Vista: RF-03
+        Nombre: Partida y presupuesto
+        Actor: Usuario interno autorizado
+        Accion: Seleccionar o crear partida presupuestada y validar afectación
+        Responsable: D1
+        Sprint: S07
+      </documentation>
+    </userTask>
+    
+    <!-- ==================================================
+         VISTA: RF-04
+         NOMBRE: Autorizaciones de registro
+         FLUJO: REGISTRO_FACTURA
+         RESPONSABLE: D1
+         SPRINT: S08
+         ACTOR: Jefe CC / Contraloría / Dirección
+         ACTIVIDADES:
+       - Aprobación Jefe CC
+       - Decisión Jefe CC
+       - ¿Rol Especial? (Post-CC)
+       - ¿Excede PPTO?
+       - Autorización Especial
+       - Decisión Autorización Especial
+       - VoBo Contraloría
+       - Decisión VoBo Contraloría
+       - VoBo Dirección
+       - Decisión VoBo Dirección
+         REFERENCIA: prototipo_poliza_electronica_v3.html
+         ================================================== -->
+    <userTask id="ut_aprobacion_jefe_cc" name="Aprobación Jefe CC" flowable:candidateGroups="POLIZA_RF_AUT_JEFE_CC" flowable:formKey="RF-04">
+      <documentation>
+        Vista: RF-04
+        Nombre: Autorizaciones de registro
+        Actor: Jefe de Centro de Costos
+        Accion: Aprobar registro de factura por Jefe CC
+        Responsable: D1
+        Sprint: S08
+      </documentation>
+    </userTask>
+    <exclusiveGateway id="gw_decision_jefe_cc" name="Decisión Jefe CC">
+      <documentation>
+        Vista: RF-04
+        Nombre: Autorizaciones de registro
+        Actor: Sistema (Compuerta)
+        Accion: Evaluar decisión Jefe CC (APPROVE/RETURN/REJECT)
+        Responsable: D1
+        Sprint: S08
+      </documentation>
+    </exclusiveGateway>
+    <exclusiveGateway id="gw_rol_especial_ppto" name="¿Rol Especial? (Post-CC)">
+      <documentation>
+        Vista: RF-04
+        Nombre: Autorizaciones de registro
+        Actor: Sistema (Compuerta)
+        Accion: Evaluar ruta rolEspecial post-CC
+        Responsable: D1
+        Sprint: S08
+      </documentation>
+    </exclusiveGateway>
+    <exclusiveGateway id="gw_excede_ppto" name="¿Excede PPTO?">
+      <documentation>
+        Vista: RF-04
+        Nombre: Autorizaciones de registro
+        Actor: Sistema (Compuerta)
+        Accion: Evaluar excedePresupuesto (true -&gt; autorización especial, false -&gt; Contraloría)
+        Responsable: D1
+        Sprint: S08
+      </documentation>
+    </exclusiveGateway>
+    <userTask id="ut_autorizacion_especial" name="Autorización Especial" flowable:candidateGroups="POLIZA_RF_AUT_ESPECIAL" flowable:formKey="RF-04">
+      <documentation>
+        Vista: RF-04
+        Nombre: Autorizaciones de registro
+        Actor: Autorizador Especial
+        Accion: Autorizar registro que excede presupuesto
+        Responsable: D1
+        Sprint: S08
+      </documentation>
+    </userTask>
+    <exclusiveGateway id="gw_decision_aut_especial" name="Decisión Autorización Especial">
+      <documentation>
+        Vista: RF-04
+        Nombre: Autorizaciones de registro
+        Actor: Sistema (Compuerta)
+        Accion: Evaluar decisión Autorización Especial
+        Responsable: D1
+        Sprint: S08
+      </documentation>
+    </exclusiveGateway>
+    <userTask id="ut_vobo_contraloria" name="VoBo Contraloría" flowable:candidateGroups="POLIZA_RF_VOBO_CONTRALORIA" flowable:formKey="RF-04">
+      <documentation>
+        Vista: RF-04
+        Nombre: Autorizaciones de registro
+        Actor: Contraloría
+        Accion: Otorgar VoBo de Contraloría
+        Responsable: D1
+        Sprint: S08
+      </documentation>
+    </userTask>
+    <exclusiveGateway id="gw_decision_contraloria" name="Decisión VoBo Contraloría">
+      <documentation>
+        Vista: RF-04
+        Nombre: Autorizaciones de registro
+        Actor: Sistema (Compuerta)
+        Accion: Evaluar decisión VoBo Contraloría
+        Responsable: D1
+        Sprint: S08
+      </documentation>
+    </exclusiveGateway>
+    <userTask id="ut_vobo_direccion" name="VoBo Dirección" flowable:candidateGroups="POLIZA_RF_VOBO_DIRECCION" flowable:formKey="RF-04">
+      <documentation>
+        Vista: RF-04
+        Nombre: Autorizaciones de registro
+        Actor: Dirección
+        Accion: Otorgar VoBo de Dirección
+        Responsable: D1
+        Sprint: S08
+      </documentation>
+    </userTask>
+    <exclusiveGateway id="gw_decision_direccion" name="Decisión VoBo Dirección">
+      <documentation>
+        Vista: RF-04
+        Nombre: Autorizaciones de registro
+        Actor: Sistema (Compuerta)
+        Accion: Evaluar decisión VoBo Dirección
+        Responsable: D1
+        Sprint: S08
+      </documentation>
+    </exclusiveGateway>
+    
+    <!-- ==================================================
+         VISTA: RF-05
+         NOMBRE: Registro QAD y continuidad de pago
+         FLUJO: REGISTRO_FACTURA
+         RESPONSABLE: D1
+         SPRINT: S08
+         ACTOR: Usuario interno autorizado
+         ACTIVIDADES:
+       - Cambios de Estatus
+       - Registro QAD
+       - Exportación de Registros a Pagos (ms-pagos / Portal CxP)
+       - Fin Registro Factura (Exportada a Pagos)
+       - Fin Registro Rechazado
+         REFERENCIA: prototipo_poliza_electronica_v3.html
+         ================================================== -->
+    <serviceTask id="st_cambios_estatus" name="Cambios de Estatus" flowable:delegateExpression="${workflowAutoStepDelegate}">
+      <documentation>
+        Vista: RF-05
+        Nombre: Registro QAD y continuidad de pago
+        Actor: Sistema (Automático)
+        Accion: Actividad interna: actualizar estatus de negocio tras aprobación/rechazo
+        Responsable: D1
+        Sprint: S08
+      </documentation>
+    </serviceTask>
+    <serviceTask id="st_registro_qad" name="Registro QAD" flowable:delegateExpression="${workflowAutoStepDelegate}">
+      <documentation>
+        Vista: RF-05
+        Nombre: Registro QAD y continuidad de pago
+        Actor: Sistema (Automático)
+        Accion: Actividad interna: registrar póliza/factura en QAD mediante Qxtend
+        Responsable: D1
+        Sprint: S08
+      </documentation>
+    </serviceTask>
+    <serviceTask id="st_exportar_registros_pagos" name="Exportación de Registros a Pagos (ms-pagos / Portal CxP)" flowable:delegateExpression="${workflowAutoStepDelegate}">
+      <documentation>
+        Vista: RF-05
+        Nombre: Registro QAD y continuidad de pago
+        Actor: Sistema (Automático)
+        Accion: Actividad interna: exportar registros a Portal CxP / ms-pagos / Integrity
+        Responsable: D1
+        Sprint: S08
+      </documentation>
+    </serviceTask>
+    <endEvent id="end_factura_exportada_pagos" name="Fin Registro Factura (Exportada a Pagos)">
+      <documentation>
+        Vista: RF-05
+        Nombre: Registro QAD y continuidad de pago
+        Actor: Sistema (Evento Fin)
+        Accion: Fin Registro Factura (exportada a continuidad de pago)
+        Responsable: D1
+        Sprint: S08
+      </documentation>
+    </endEvent>
+    <endEvent id="end_registro_rechazado" name="Fin Registro Rechazado">
+      <documentation>
+        Vista: RF-05
+        Nombre: Registro QAD y continuidad de pago
+        Actor: Sistema (Evento Fin)
+        Accion: Fin Registro Rechazado (cierre definitivo con trazabilidad)
+        Responsable: D1
+        Sprint: S08
+      </documentation>
+    </endEvent>
+    <sequenceFlow id="sf_rf_01" sourceRef="start_registro_factura" targetRef="ut_registro_solicitud" />
+    <sequenceFlow id="sf_rf_02" sourceRef="ut_registro_solicitud" targetRef="gw_rol_especial_inicial" />
+    <sequenceFlow id="sf_rf_03_esp" name="Rol Especial = Sí" sourceRef="gw_rol_especial_inicial" targetRef="ut_vobo_contraloria">
+      <conditionExpression xsi:type="tFormalExpression">${esRolEspecial == true}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_rf_04_std" name="Rol Especial = No" sourceRef="gw_rol_especial_inicial" targetRef="st_compara_factura_vs_oc">
+      <conditionExpression xsi:type="tFormalExpression">${esRolEspecial == false}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_rf_05" sourceRef="st_compara_factura_vs_oc" targetRef="gw_coincide_factura_oc" />
+    <sequenceFlow id="sf_rf_06_ok" name="Coincide" sourceRef="gw_coincide_factura_oc" targetRef="gw_oc_abierta">
+      <conditionExpression xsi:type="tFormalExpression">${coincideFacturaOc == true}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_rf_07_dif" name="Con Diferencias" sourceRef="gw_coincide_factura_oc" targetRef="ut_revision_comprador">
+      <conditionExpression xsi:type="tFormalExpression">${coincideFacturaOc == false}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_rf_08" sourceRef="ut_revision_comprador" targetRef="gw_decision_comprador" />
+    <sequenceFlow id="sf_rf_09_ok" name="APPROVE" sourceRef="gw_decision_comprador" targetRef="gw_oc_abierta">
+      <conditionExpression xsi:type="tFormalExpression">${lastAction == 'APPROVE'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_rf_10_rej" name="REJECT" sourceRef="gw_decision_comprador" targetRef="end_registro_rechazado">
+      <conditionExpression xsi:type="tFormalExpression">${lastAction == 'REJECT'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_rf_11_ret" name="RETURN" sourceRef="gw_decision_comprador" targetRef="ut_registro_solicitud">
+      <conditionExpression xsi:type="tFormalExpression">${lastAction == 'RETURN'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_rf_12_abierta" name="OC Abierta = Sí" sourceRef="gw_oc_abierta" targetRef="ut_seleccion_creacion_partida_ppto">
+      <conditionExpression xsi:type="tFormalExpression">${ocAbierta == true}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_rf_13_cerrada" name="OC Abierta = No" sourceRef="gw_oc_abierta" targetRef="ut_aprobacion_jefe_cc">
+      <conditionExpression xsi:type="tFormalExpression">${ocAbierta == false}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_rf_14" sourceRef="ut_seleccion_creacion_partida_ppto" targetRef="ut_aprobacion_jefe_cc" />
+    <sequenceFlow id="sf_rf_15" sourceRef="ut_aprobacion_jefe_cc" targetRef="gw_decision_jefe_cc" />
+    <sequenceFlow id="sf_rf_16_ok" name="APPROVE" sourceRef="gw_decision_jefe_cc" targetRef="gw_rol_especial_ppto">
+      <conditionExpression xsi:type="tFormalExpression">${lastAction == 'APPROVE'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_rf_17_rej" name="REJECT" sourceRef="gw_decision_jefe_cc" targetRef="end_registro_rechazado">
+      <conditionExpression xsi:type="tFormalExpression">${lastAction == 'REJECT'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_rf_18_ret" name="RETURN" sourceRef="gw_decision_jefe_cc" targetRef="ut_registro_solicitud">
+      <conditionExpression xsi:type="tFormalExpression">${lastAction == 'RETURN'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_rf_19_esp" name="Rol Especial = Sí" sourceRef="gw_rol_especial_ppto" targetRef="ut_vobo_contraloria">
+      <conditionExpression xsi:type="tFormalExpression">${esRolEspecial == true}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_rf_20_std" name="Rol Especial = No" sourceRef="gw_rol_especial_ppto" targetRef="gw_excede_ppto">
+      <conditionExpression xsi:type="tFormalExpression">${esRolEspecial == false}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_rf_21_exc" name="Excede PPTO = Sí" sourceRef="gw_excede_ppto" targetRef="ut_autorizacion_especial">
+      <conditionExpression xsi:type="tFormalExpression">${excedePpto == true}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_rf_22_ok" name="Excede PPTO = No" sourceRef="gw_excede_ppto" targetRef="ut_vobo_contraloria">
+      <conditionExpression xsi:type="tFormalExpression">${excedePpto == false}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_rf_23" sourceRef="ut_autorizacion_especial" targetRef="gw_decision_aut_especial" />
+    <sequenceFlow id="sf_rf_24_ok" name="APPROVE" sourceRef="gw_decision_aut_especial" targetRef="ut_vobo_contraloria">
+      <conditionExpression xsi:type="tFormalExpression">${lastAction == 'APPROVE'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_rf_25_rej" name="REJECT" sourceRef="gw_decision_aut_especial" targetRef="end_registro_rechazado">
+      <conditionExpression xsi:type="tFormalExpression">${lastAction == 'REJECT'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_rf_26_ret" name="RETURN" sourceRef="gw_decision_aut_especial" targetRef="ut_registro_solicitud">
+      <conditionExpression xsi:type="tFormalExpression">${lastAction == 'RETURN'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_rf_27" sourceRef="ut_vobo_contraloria" targetRef="gw_decision_contraloria" />
+    <sequenceFlow id="sf_rf_28_ok" name="APPROVE" sourceRef="gw_decision_contraloria" targetRef="ut_vobo_direccion">
+      <conditionExpression xsi:type="tFormalExpression">${lastAction == 'APPROVE'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_rf_29_rej" name="REJECT" sourceRef="gw_decision_contraloria" targetRef="end_registro_rechazado">
+      <conditionExpression xsi:type="tFormalExpression">${lastAction == 'REJECT'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_rf_30_ret" name="RETURN" sourceRef="gw_decision_contraloria" targetRef="ut_registro_solicitud">
+      <conditionExpression xsi:type="tFormalExpression">${lastAction == 'RETURN'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_rf_31" sourceRef="ut_vobo_direccion" targetRef="gw_decision_direccion" />
+    <sequenceFlow id="sf_rf_32_ok" name="APPROVE" sourceRef="gw_decision_direccion" targetRef="st_cambios_estatus">
+      <conditionExpression xsi:type="tFormalExpression">${lastAction == 'APPROVE'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_rf_33_rej" name="REJECT" sourceRef="gw_decision_direccion" targetRef="end_registro_rechazado">
+      <conditionExpression xsi:type="tFormalExpression">${lastAction == 'REJECT'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_rf_34_ret" name="RETURN" sourceRef="gw_decision_direccion" targetRef="ut_registro_solicitud">
+      <conditionExpression xsi:type="tFormalExpression">${lastAction == 'RETURN'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_rf_35" sourceRef="st_cambios_estatus" targetRef="st_registro_qad" />
+    <sequenceFlow id="sf_rf_36" sourceRef="st_registro_qad" targetRef="st_exportar_registros_pagos" />
+    <sequenceFlow id="sf_rf_37" sourceRef="st_exportar_registros_pagos" targetRef="end_factura_exportada_pagos" />
+    <textAnnotation id="ta_vista_RF_01">
+      <text>RF-01 — Bandeja de registro (D1 | S07)</text>
+    </textAnnotation>
+    <association id="assoc_vista_RF_01" sourceRef="ta_vista_RF_01" targetRef="start_registro_factura" />
+    <textAnnotation id="ta_vista_RF_02">
+      <text>RF-02 — Conciliación Factura vs. OC (D1 | S07)</text>
+    </textAnnotation>
+    <association id="assoc_vista_RF_02" sourceRef="ta_vista_RF_02" targetRef="st_compara_factura_vs_oc" />
+    <textAnnotation id="ta_vista_RF_03">
+      <text>RF-03 — Partida y presupuesto (D1 | S07)</text>
+    </textAnnotation>
+    <association id="assoc_vista_RF_03" sourceRef="ta_vista_RF_03" targetRef="ut_seleccion_creacion_partida_ppto" />
+    <textAnnotation id="ta_vista_RF_04">
+      <text>RF-04 — Autorizaciones de registro (D1 | S08)</text>
+    </textAnnotation>
+    <association id="assoc_vista_RF_04" sourceRef="ta_vista_RF_04" targetRef="ut_aprobacion_jefe_cc" />
+    <textAnnotation id="ta_vista_RF_05">
+      <text>RF-05 — Registro QAD y continuidad de pago (D1 | S08)</text>
+    </textAnnotation>
+    <association id="assoc_vista_RF_05" sourceRef="ta_vista_RF_05" targetRef="st_cambios_estatus" />
+  </process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_REGISTRO_FACTURA">
+    <bpmndi:BPMNPlane id="BPMNPlane_REGISTRO_FACTURA" bpmnElement="REGISTRO_FACTURA">
+      <bpmndi:BPMNShape id="sh_start_registro_factura" bpmnElement="start_registro_factura">
+        <omgdc:Bounds x="30" y="182" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_ut_registro_solicitud" bpmnElement="ut_registro_solicitud">
+        <omgdc:Bounds x="100" y="160" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_gw_rol_especial_inicial" bpmnElement="gw_rol_especial_inicial" isMarkerVisible="true">
+        <omgdc:Bounds x="260" y="175" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_st_compara_factura_vs_oc" bpmnElement="st_compara_factura_vs_oc">
+        <omgdc:Bounds x="340" y="160" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_gw_coincide_factura_oc" bpmnElement="gw_coincide_factura_oc" isMarkerVisible="true">
+        <omgdc:Bounds x="500" y="175" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_ut_revision_comprador" bpmnElement="ut_revision_comprador">
+        <omgdc:Bounds x="580" y="50" width="130" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_gw_decision_comprador" bpmnElement="gw_decision_comprador" isMarkerVisible="true">
+        <omgdc:Bounds x="740" y="60" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_gw_oc_abierta" bpmnElement="gw_oc_abierta" isMarkerVisible="true">
+        <omgdc:Bounds x="820" y="175" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_ut_seleccion_creacion_partida_ppto" bpmnElement="ut_seleccion_creacion_partida_ppto">
+        <omgdc:Bounds x="900" y="50" width="140" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_ut_aprobacion_jefe_cc" bpmnElement="ut_aprobacion_jefe_cc">
+        <omgdc:Bounds x="1070" y="160" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_gw_decision_jefe_cc" bpmnElement="gw_decision_jefe_cc" isMarkerVisible="true">
+        <omgdc:Bounds x="1230" y="175" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_gw_rol_especial_ppto" bpmnElement="gw_rol_especial_ppto" isMarkerVisible="true">
+        <omgdc:Bounds x="1310" y="175" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_gw_excede_ppto" bpmnElement="gw_excede_ppto" isMarkerVisible="true">
+        <omgdc:Bounds x="1390" y="175" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_ut_autorizacion_especial" bpmnElement="ut_autorizacion_especial">
+        <omgdc:Bounds x="1470" y="50" width="130" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_gw_decision_aut_especial" bpmnElement="gw_decision_aut_especial" isMarkerVisible="true">
+        <omgdc:Bounds x="1630" y="60" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_ut_vobo_contraloria" bpmnElement="ut_vobo_contraloria">
+        <omgdc:Bounds x="1710" y="160" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_gw_decision_contraloria" bpmnElement="gw_decision_contraloria" isMarkerVisible="true">
+        <omgdc:Bounds x="1870" y="175" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_ut_vobo_direccion" bpmnElement="ut_vobo_direccion">
+        <omgdc:Bounds x="1950" y="160" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_gw_decision_direccion" bpmnElement="gw_decision_direccion" isMarkerVisible="true">
+        <omgdc:Bounds x="2110" y="175" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_st_cambios_estatus" bpmnElement="st_cambios_estatus">
+        <omgdc:Bounds x="2190" y="160" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_st_registro_qad" bpmnElement="st_registro_qad">
+        <omgdc:Bounds x="2340" y="160" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_st_exportar_registros_pagos" bpmnElement="st_exportar_registros_pagos">
+        <omgdc:Bounds x="2490" y="160" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_end_factura_exportada_pagos" bpmnElement="end_factura_exportada_pagos">
+        <omgdc:Bounds x="2660" y="182" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_end_registro_rechazado" bpmnElement="end_registro_rechazado">
+        <omgdc:Bounds x="2660" y="62" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="ed_sf_rf_01" bpmnElement="sf_rf_01">
+        <omgdi:waypoint x="66" y="200" />
+        <omgdi:waypoint x="100" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_02" bpmnElement="sf_rf_02">
+        <omgdi:waypoint x="230" y="200" />
+        <omgdi:waypoint x="260" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_03_esp" bpmnElement="sf_rf_03_esp">
+        <omgdi:waypoint x="285" y="225" />
+        <omgdi:waypoint x="285" y="290" />
+        <omgdi:waypoint x="1775" y="290" />
+        <omgdi:waypoint x="1775" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_04_std" bpmnElement="sf_rf_04_std">
+        <omgdi:waypoint x="310" y="200" />
+        <omgdi:waypoint x="340" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_05" bpmnElement="sf_rf_05">
+        <omgdi:waypoint x="470" y="200" />
+        <omgdi:waypoint x="500" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_06_ok" bpmnElement="sf_rf_06_ok">
+        <omgdi:waypoint x="550" y="200" />
+        <omgdi:waypoint x="820" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_07_dif" bpmnElement="sf_rf_07_dif">
+        <omgdi:waypoint x="525" y="175" />
+        <omgdi:waypoint x="525" y="85" />
+        <omgdi:waypoint x="580" y="85" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_08" bpmnElement="sf_rf_08">
+        <omgdi:waypoint x="710" y="85" />
+        <omgdi:waypoint x="740" y="85" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_09_ok" bpmnElement="sf_rf_09_ok">
+        <omgdi:waypoint x="765" y="110" />
+        <omgdi:waypoint x="765" y="200" />
+        <omgdi:waypoint x="820" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_10_rej" bpmnElement="sf_rf_10_rej">
+        <omgdi:waypoint x="790" y="85" />
+        <omgdi:waypoint x="2660" y="80" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_11_ret" bpmnElement="sf_rf_11_ret">
+        <omgdi:waypoint x="765" y="60" />
+        <omgdi:waypoint x="765" y="20" />
+        <omgdi:waypoint x="165" y="20" />
+        <omgdi:waypoint x="165" y="160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_12_abierta" bpmnElement="sf_rf_12_abierta">
+        <omgdi:waypoint x="845" y="175" />
+        <omgdi:waypoint x="845" y="85" />
+        <omgdi:waypoint x="900" y="85" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_13_cerrada" bpmnElement="sf_rf_13_cerrada">
+        <omgdi:waypoint x="870" y="200" />
+        <omgdi:waypoint x="1070" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_14" bpmnElement="sf_rf_14">
+        <omgdi:waypoint x="1040" y="85" />
+        <omgdi:waypoint x="1135" y="85" />
+        <omgdi:waypoint x="1135" y="160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_15" bpmnElement="sf_rf_15">
+        <omgdi:waypoint x="1200" y="200" />
+        <omgdi:waypoint x="1230" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_16_ok" bpmnElement="sf_rf_16_ok">
+        <omgdi:waypoint x="1280" y="200" />
+        <omgdi:waypoint x="1310" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_17_rej" bpmnElement="sf_rf_17_rej">
+        <omgdi:waypoint x="1255" y="175" />
+        <omgdi:waypoint x="1255" y="80" />
+        <omgdi:waypoint x="2660" y="80" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_18_ret" bpmnElement="sf_rf_18_ret">
+        <omgdi:waypoint x="1255" y="225" />
+        <omgdi:waypoint x="1255" y="310" />
+        <omgdi:waypoint x="165" y="310" />
+        <omgdi:waypoint x="165" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_19_esp" bpmnElement="sf_rf_19_esp">
+        <omgdi:waypoint x="1335" y="225" />
+        <omgdi:waypoint x="1335" y="275" />
+        <omgdi:waypoint x="1775" y="275" />
+        <omgdi:waypoint x="1775" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_20_std" bpmnElement="sf_rf_20_std">
+        <omgdi:waypoint x="1360" y="200" />
+        <omgdi:waypoint x="1390" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_21_exc" bpmnElement="sf_rf_21_exc">
+        <omgdi:waypoint x="1415" y="175" />
+        <omgdi:waypoint x="1415" y="85" />
+        <omgdi:waypoint x="1470" y="85" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_22_ok" bpmnElement="sf_rf_22_ok">
+        <omgdi:waypoint x="1440" y="200" />
+        <omgdi:waypoint x="1710" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_23" bpmnElement="sf_rf_23">
+        <omgdi:waypoint x="1600" y="85" />
+        <omgdi:waypoint x="1630" y="85" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_24_ok" bpmnElement="sf_rf_24_ok">
+        <omgdi:waypoint x="1655" y="110" />
+        <omgdi:waypoint x="1655" y="200" />
+        <omgdi:waypoint x="1710" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_25_rej" bpmnElement="sf_rf_25_rej">
+        <omgdi:waypoint x="1680" y="85" />
+        <omgdi:waypoint x="2660" y="80" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_26_ret" bpmnElement="sf_rf_26_ret">
+        <omgdi:waypoint x="1655" y="60" />
+        <omgdi:waypoint x="1655" y="20" />
+        <omgdi:waypoint x="165" y="20" />
+        <omgdi:waypoint x="165" y="160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_27" bpmnElement="sf_rf_27">
+        <omgdi:waypoint x="1840" y="200" />
+        <omgdi:waypoint x="1870" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_28_ok" bpmnElement="sf_rf_28_ok">
+        <omgdi:waypoint x="1920" y="200" />
+        <omgdi:waypoint x="1950" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_29_rej" bpmnElement="sf_rf_29_rej">
+        <omgdi:waypoint x="1895" y="175" />
+        <omgdi:waypoint x="1895" y="80" />
+        <omgdi:waypoint x="2660" y="80" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_30_ret" bpmnElement="sf_rf_30_ret">
+        <omgdi:waypoint x="1895" y="225" />
+        <omgdi:waypoint x="1895" y="325" />
+        <omgdi:waypoint x="165" y="325" />
+        <omgdi:waypoint x="165" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_31" bpmnElement="sf_rf_31">
+        <omgdi:waypoint x="2080" y="200" />
+        <omgdi:waypoint x="2110" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_32_ok" bpmnElement="sf_rf_32_ok">
+        <omgdi:waypoint x="2160" y="200" />
+        <omgdi:waypoint x="2190" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_33_rej" bpmnElement="sf_rf_33_rej">
+        <omgdi:waypoint x="2135" y="175" />
+        <omgdi:waypoint x="2135" y="80" />
+        <omgdi:waypoint x="2660" y="80" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_34_ret" bpmnElement="sf_rf_34_ret">
+        <omgdi:waypoint x="2135" y="225" />
+        <omgdi:waypoint x="2135" y="340" />
+        <omgdi:waypoint x="165" y="340" />
+        <omgdi:waypoint x="165" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_35" bpmnElement="sf_rf_35">
+        <omgdi:waypoint x="2310" y="200" />
+        <omgdi:waypoint x="2340" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_36" bpmnElement="sf_rf_36">
+        <omgdi:waypoint x="2460" y="200" />
+        <omgdi:waypoint x="2490" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_rf_37" bpmnElement="sf_rf_37">
+        <omgdi:waypoint x="2630" y="200" />
+        <omgdi:waypoint x="2660" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="shape_ta_vista_RF_01" bpmnElement="ta_vista_RF_01">
+        <omgdc:Bounds x="20.0" y="117.0" width="210.0" height="42.0" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="edge_assoc_vista_RF_01" bpmnElement="assoc_vista_RF_01">
+        <omgdi:waypoint x="125.0" y="159.0" />
+        <omgdi:waypoint x="48.0" y="182.0" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="shape_ta_vista_RF_02" bpmnElement="ta_vista_RF_02">
+        <omgdc:Bounds x="330.0" y="95.0" width="210.0" height="42.0" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="edge_assoc_vista_RF_02" bpmnElement="assoc_vista_RF_02">
+        <omgdi:waypoint x="435.0" y="137.0" />
+        <omgdi:waypoint x="405.0" y="160.0" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="shape_ta_vista_RF_03" bpmnElement="ta_vista_RF_03">
+        <omgdc:Bounds x="890.0" y="10.0" width="210.0" height="42.0" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="edge_assoc_vista_RF_03" bpmnElement="assoc_vista_RF_03">
+        <omgdi:waypoint x="995.0" y="52.0" />
+        <omgdi:waypoint x="970.0" y="50.0" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="shape_ta_vista_RF_04" bpmnElement="ta_vista_RF_04">
+        <omgdc:Bounds x="1060.0" y="95.0" width="210.0" height="42.0" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="edge_assoc_vista_RF_04" bpmnElement="assoc_vista_RF_04">
+        <omgdi:waypoint x="1165.0" y="137.0" />
+        <omgdi:waypoint x="1135.0" y="160.0" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="shape_ta_vista_RF_05" bpmnElement="ta_vista_RF_05">
+        <omgdc:Bounds x="2180.0" y="95.0" width="210.0" height="42.0" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="edge_assoc_vista_RF_05" bpmnElement="assoc_vista_RF_05">
+        <omgdi:waypoint x="2285.0" y="137.0" />
+        <omgdi:waypoint x="2250.0" y="160.0" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
 </definitions>

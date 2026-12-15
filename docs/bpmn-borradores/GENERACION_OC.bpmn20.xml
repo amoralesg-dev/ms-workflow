@@ -1,150 +1,382 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
-             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-             xmlns:flowable="http://flowable.org/bpmn"
-             xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
-             xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC"
-             xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI"
-             targetNamespace="http://www.rassini.com/bpmn/poliza">
-
-    <!-- BORRADOR FIEL AL MASTER PROVEEDORES (NO DESPLEGAR AUN): GENERACION_OC -->
-    <!-- Sistemas distintos: Graphite (alta/maestro proveedor) vs QAD (emision/registro OC) -->
-    <process id="GENERACION_OC" name="Generación de Orden de Compra (Borrador Master)" isExecutable="true">
-
-        <startEvent id="start_generacion_oc" name="Inicio Generación OC"/>
-
-        <!-- 1. Recepcion del formato de justificacion -->
-        <userTask id="ut_recibir_formato_justificacion"
-                  name="Recibir Formato de Justificación"
-                  flowable:candidateGroups="POLIZA_EV_COMPRADOR">
-            <documentation>Carril Compras: Recepción del formato de justificación proveniente de Evaluación de Proveedores.</documentation>
-        </userTask>
-
-        <!-- 2. Verificacion de existencia en Graphite -->
-        <serviceTask id="st_verificar_existencia_graphite"
-                     name="Verificar Existencia en Graphite"
-                     flowable:delegateExpression="${workflowAutoStepDelegate}">
-            <documentation>Integración Graphite / ms-pagos: Verifica si el proveedor ya existe activo en Graphite (no confundir con QAD).</documentation>
-        </serviceTask>
-
-        <exclusiveGateway id="gw_existe_en_graphite" name="¿Existe Proveedor en Graphite?"/>
-
-        <!-- Ruta NO existe en Graphite: Alta de proveedor en Graphite -->
-        <serviceTask id="st_avisar_alta_proveedor"
-                     name="Aviso para Alta de Proveedor"
-                     flowable:delegateExpression="${workflowAutoStepDelegate}">
-            <documentation>Notificación al responsable para iniciar solicitud de alta del proveedor en Graphite.</documentation>
-        </serviceTask>
-
-        <userTask id="ut_iniciar_solicitud_alta"
-                  name="Iniciar Solicitud de Alta de Proveedor"
-                  flowable:candidateGroups="POLIZA_EV_COMPRADOR">
-            <documentation>Carril Compras: Inicio de solicitud de alta de proveedor en Graphite.</documentation>
-        </userTask>
-
-        <userTask id="ut_adjuntar_justificacion_alta"
-                  name="Adjuntar Justificación"
-                  flowable:candidateGroups="POLIZA_EV_COMPRADOR">
-            <documentation>Carril Compras: Adjuntar formato de justificación a la solicitud de alta.</documentation>
-        </userTask>
-
-        <userTask id="ut_decision_aprobacion_proveedor"
-                  name="Decisión de Aprobación de Proveedor (Graphite)"
-                  flowable:candidateGroups="POLIZA_EV_AUT_CONTRALORIA">
-            <documentation>Evaluación/aprobación de alta de proveedor en Graphite. [Pendiente confirmar si el evento llega vía webhook/polling de Graphite o tarea humana].</documentation>
-        </userTask>
-
-        <exclusiveGateway id="gw_proveedor_aprobado" name="¿Proveedor Aprobado?"/>
-
-        <serviceTask id="st_sincronizar_proveedor"
-                     name="Sincronizar Proveedor (Graphite -> ms-pagos / QAD)"
-                     flowable:delegateExpression="${workflowAutoStepDelegate}">
-            <documentation>Sincronización de proveedor aprobado desde Graphite hacia ms-pagos / QAD.</documentation>
-        </serviceTask>
-
-        <!-- Retorno a Evaluacion de Proveedores cuando el proveedor no es aprobado -->
-        <endEvent id="end_retorno_evaluacion_proveedores" name="Retorno a Evaluación de Proveedores"/>
-
-        <!-- Generacion de OC (en QAD / Compras) -->
-        <userTask id="ut_generar_oc"
-                  name="Generar Orden de Compra"
-                  flowable:candidateGroups="POLIZA_EV_COMPRADOR">
-            <documentation>Carril Compras: Generación de OC (integración con QAD pendiente de confirmar en FUT-02).</documentation>
-        </userTask>
-
-        <!-- Notificacion a proveedor y solicitante -->
-        <serviceTask id="st_notificar_oc_proveedor_solicitante"
-                     name="Notificar OC a Proveedor y Solicitante"
-                     flowable:delegateExpression="${workflowAutoStepDelegate}">
-            <documentation>Notificación de OC generada al proveedor (externo) y al solicitante interno.</documentation>
-        </serviceTask>
-
-        <endEvent id="end_oc_generada" name="Fin OC Generada"/>
-
-        <!-- Secuencias -->
-        <sequenceFlow id="sf_oc_01" sourceRef="start_generacion_oc" targetRef="ut_recibir_formato_justificacion"/>
-        <sequenceFlow id="sf_oc_02" sourceRef="ut_recibir_formato_justificacion" targetRef="st_verificar_existencia_graphite"/>
-        <sequenceFlow id="sf_oc_03" sourceRef="st_verificar_existencia_graphite" targetRef="gw_existe_en_graphite"/>
-
-        <sequenceFlow id="sf_oc_04_si" name="Sí existe en Graphite" sourceRef="gw_existe_en_graphite" targetRef="ut_generar_oc">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${existeEnGraphite == true}]]></conditionExpression>
-        </sequenceFlow>
-        <sequenceFlow id="sf_oc_05_no" name="No existe en Graphite" sourceRef="gw_existe_en_graphite" targetRef="st_avisar_alta_proveedor">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${existeEnGraphite == false}]]></conditionExpression>
-        </sequenceFlow>
-
-        <sequenceFlow id="sf_oc_06" sourceRef="st_avisar_alta_proveedor" targetRef="ut_iniciar_solicitud_alta"/>
-        <sequenceFlow id="sf_oc_07" sourceRef="ut_iniciar_solicitud_alta" targetRef="ut_adjuntar_justificacion_alta"/>
-        <sequenceFlow id="sf_oc_08" sourceRef="ut_adjuntar_justificacion_alta" targetRef="ut_decision_aprobacion_proveedor"/>
-        <sequenceFlow id="sf_oc_09" sourceRef="ut_decision_aprobacion_proveedor" targetRef="gw_proveedor_aprobado"/>
-
-        <sequenceFlow id="sf_oc_10_aprob" name="APPROVE" sourceRef="gw_proveedor_aprobado" targetRef="st_sincronizar_proveedor">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${lastAction == 'APPROVE'}]]></conditionExpression>
-        </sequenceFlow>
-        <sequenceFlow id="sf_oc_11_rech" name="REJECT (Retorno a Evaluación)" sourceRef="gw_proveedor_aprobado" targetRef="end_retorno_evaluacion_proveedores">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${lastAction == 'REJECT'}]]></conditionExpression>
-        </sequenceFlow>
-        <sequenceFlow id="sf_oc_12_ret" name="RETURN (Corregir Alta)" sourceRef="gw_proveedor_aprobado" targetRef="ut_adjuntar_justificacion_alta">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${lastAction == 'RETURN'}]]></conditionExpression>
-        </sequenceFlow>
-
-        <sequenceFlow id="sf_oc_13" sourceRef="st_sincronizar_proveedor" targetRef="ut_generar_oc"/>
-        <sequenceFlow id="sf_oc_14" sourceRef="ut_generar_oc" targetRef="st_notificar_oc_proveedor_solicitante"/>
-        <sequenceFlow id="sf_oc_15" sourceRef="st_notificar_oc_proveedor_solicitante" targetRef="end_oc_generada"/>
-    </process>
-
-    <bpmndi:BPMNDiagram id="BPMNDiagram_GENERACION_OC">
-        <bpmndi:BPMNPlane id="BPMNPlane_GENERACION_OC" bpmnElement="GENERACION_OC">
-            <bpmndi:BPMNShape id="sh_start_generacion_oc" bpmnElement="start_generacion_oc"><omgdc:Bounds x="40" y="182" width="36" height="36"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_ut_recibir_formato_justificacion" bpmnElement="ut_recibir_formato_justificacion"><omgdc:Bounds x="120" y="160" width="140" height="80"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_st_verificar_existencia_graphite" bpmnElement="st_verificar_existencia_graphite"><omgdc:Bounds x="300" y="160" width="140" height="80"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_gw_existe_en_graphite" bpmnElement="gw_existe_en_graphite" isMarkerVisible="true"><omgdc:Bounds x="480" y="175" width="50" height="50"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_st_avisar_alta_proveedor" bpmnElement="st_avisar_alta_proveedor"><omgdc:Bounds x="580" y="40" width="130" height="70"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_ut_iniciar_solicitud_alta" bpmnElement="ut_iniciar_solicitud_alta"><omgdc:Bounds x="750" y="40" width="130" height="70"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_ut_adjuntar_justificacion_alta" bpmnElement="ut_adjuntar_justificacion_alta"><omgdc:Bounds x="920" y="40" width="130" height="70"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_ut_decision_aprobacion_proveedor" bpmnElement="ut_decision_aprobacion_proveedor"><omgdc:Bounds x="1090" y="40" width="140" height="70"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_gw_proveedor_aprobado" bpmnElement="gw_proveedor_aprobado" isMarkerVisible="true"><omgdc:Bounds x="1270" y="50" width="50" height="50"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_st_sincronizar_proveedor" bpmnElement="st_sincronizar_proveedor"><omgdc:Bounds x="1370" y="160" width="140" height="80"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_end_retorno_evaluacion_proveedores" bpmnElement="end_retorno_evaluacion_proveedores"><omgdc:Bounds x="1390" y="57" width="36" height="36"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_ut_generar_oc" bpmnElement="ut_generar_oc"><omgdc:Bounds x="1560" y="160" width="140" height="80"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_st_notificar_oc_proveedor_solicitante" bpmnElement="st_notificar_oc_proveedor_solicitante"><omgdc:Bounds x="1740" y="160" width="150" height="80"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_end_oc_generada" bpmnElement="end_oc_generada"><omgdc:Bounds x="1930" y="182" width="36" height="36"/></bpmndi:BPMNShape>
-
-            <bpmndi:BPMNEdge id="ed_sf_oc_01" bpmnElement="sf_oc_01"><omgdi:waypoint x="76" y="200"/><omgdi:waypoint x="120" y="200"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_oc_02" bpmnElement="sf_oc_02"><omgdi:waypoint x="260" y="200"/><omgdi:waypoint x="300" y="200"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_oc_03" bpmnElement="sf_oc_03"><omgdi:waypoint x="440" y="200"/><omgdi:waypoint x="480" y="200"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_oc_04_si" bpmnElement="sf_oc_04_si"><omgdi:waypoint x="530" y="200"/><omgdi:waypoint x="1560" y="200"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_oc_05_no" bpmnElement="sf_oc_05_no"><omgdi:waypoint x="505" y="175"/><omgdi:waypoint x="505" y="75"/><omgdi:waypoint x="580" y="75"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_oc_06" bpmnElement="sf_oc_06"><omgdi:waypoint x="710" y="75"/><omgdi:waypoint x="750" y="75"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_oc_07" bpmnElement="sf_oc_07"><omgdi:waypoint x="880" y="75"/><omgdi:waypoint x="920" y="75"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_oc_08" bpmnElement="sf_oc_08"><omgdi:waypoint x="1050" y="75"/><omgdi:waypoint x="1090" y="75"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_oc_09" bpmnElement="sf_oc_09"><omgdi:waypoint x="1230" y="75"/><omgdi:waypoint x="1270" y="75"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_oc_10_aprob" bpmnElement="sf_oc_10_aprob"><omgdi:waypoint x="1295" y="100"/><omgdi:waypoint x="1295" y="200"/><omgdi:waypoint x="1370" y="200"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_oc_11_rech" bpmnElement="sf_oc_11_rech"><omgdi:waypoint x="1320" y="75"/><omgdi:waypoint x="1390" y="75"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_oc_12_ret" bpmnElement="sf_oc_12_ret"><omgdi:waypoint x="1295" y="50"/><omgdi:waypoint x="1295" y="15"/><omgdi:waypoint x="985" y="15"/><omgdi:waypoint x="985" y="40"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_oc_13" bpmnElement="sf_oc_13"><omgdi:waypoint x="1510" y="200"/><omgdi:waypoint x="1560" y="200"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_oc_14" bpmnElement="sf_oc_14"><omgdi:waypoint x="1700" y="200"/><omgdi:waypoint x="1740" y="200"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_oc_15" bpmnElement="sf_oc_15"><omgdi:waypoint x="1890" y="200"/><omgdi:waypoint x="1930" y="200"/></bpmndi:BPMNEdge>
-        </bpmndi:BPMNPlane>
-    </bpmndi:BPMNDiagram>
+<?xml version='1.0' encoding='utf-8'?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:flowable="http://flowable.org/bpmn" xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC" xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" targetNamespace="http://www.rassini.com/bpmn/poliza">
+  <process id="GENERACION_OC" name="Generación de Orden de Compra (Borrador Master)" isExecutable="true">
+    
+    <!-- ==================================================
+         VISTA: OC-01
+         NOMBRE: Bandeja de órdenes de compra
+         FLUJO: GENERACION_OC
+         RESPONSABLE: D2
+         SPRINT: S03
+         ACTOR: Comprador
+         ACTIVIDADES:
+       - Inicio Generación OC
+       - Recibir Formato de Justificación
+         REFERENCIA: prototipo_poliza_electronica_v3.html
+         ================================================== -->
+    <startEvent id="start_generacion_oc" name="Inicio Generación OC">
+      <documentation>
+        Vista: OC-01
+        Nombre: Bandeja de órdenes de compra
+        Actor: Comprador
+        Accion: Iniciar GENERACION_OC desde Bandeja de órdenes de compra (UI)
+        Responsable: D2
+        Sprint: S03
+      </documentation>
+    </startEvent>
+    <userTask id="ut_recibir_formato_justificacion" name="Recibir Formato de Justificación" flowable:candidateGroups="POLIZA_OC_RECIBIR_JUSTIFICACION" flowable:formKey="OC-01">
+      <documentation>
+        Vista: OC-01
+        Nombre: Bandeja de órdenes de compra
+        Actor: Comprador
+        Accion: Recibir y validar formato de justificación aprobado
+        Responsable: D2
+        Sprint: S03
+      </documentation>
+    </userTask>
+    
+    <!-- ==================================================
+         VISTA: OC-02
+         NOMBRE: Validación de proveedor
+         FLUJO: GENERACION_OC
+         RESPONSABLE: D2
+         SPRINT: S03
+         ACTOR: Comprador
+         ACTIVIDADES:
+       - Verificar Existencia en Graphite
+       - ¿Existe Proveedor en Graphite?
+       - Aviso para Alta de Proveedor
+       - Iniciar Solicitud de Alta de Proveedor
+       - Adjuntar Justificación
+       - Decisión de Aprobación de Proveedor (Graphite)
+       - ¿Proveedor Aprobado?
+       - Sincronizar Proveedor (Graphite -> ms-pagos / QAD)
+       - Retorno a Evaluación de Proveedores
+         REFERENCIA: prototipo_poliza_electronica_v3.html
+         ================================================== -->
+    <serviceTask id="st_verificar_existencia_graphite" name="Verificar Existencia en Graphite" flowable:delegateExpression="${workflowAutoStepDelegate}">
+      <documentation>
+        Vista: OC-02
+        Nombre: Validación de proveedor
+        Actor: Sistema (Automático)
+        Accion: Actividad interna: consultar existencia del proveedor en Graphite / ms-pagos
+        Responsable: D2
+        Sprint: S03
+      </documentation>
+    </serviceTask>
+    <exclusiveGateway id="gw_existe_en_graphite" name="¿Existe Proveedor en Graphite?">
+      <documentation>
+        Vista: OC-02
+        Nombre: Validación de proveedor
+        Actor: Sistema (Compuerta)
+        Accion: Evaluar variable existeEnGraphite (true -&gt; OC-03, false -&gt; alta)
+        Responsable: D2
+        Sprint: S03
+      </documentation>
+    </exclusiveGateway>
+    <serviceTask id="st_avisar_alta_proveedor" name="Aviso para Alta de Proveedor" flowable:delegateExpression="${workflowAutoStepDelegate}">
+      <documentation>
+        Vista: OC-02
+        Nombre: Validación de proveedor
+        Actor: Sistema (Automático)
+        Accion: Actividad interna: notificar aviso para alta de proveedor en Graphite
+        Responsable: D2
+        Sprint: S03
+      </documentation>
+    </serviceTask>
+    <userTask id="ut_iniciar_solicitud_alta" name="Iniciar Solicitud de Alta de Proveedor" flowable:candidateGroups="POLIZA_OC_ALTA_PROVEEDOR_SOLICITAR" flowable:formKey="OC-02">
+      <documentation>
+        Vista: OC-02
+        Nombre: Validación de proveedor
+        Actor: Comprador
+        Accion: Iniciar solicitud de alta de proveedor en Graphite
+        Responsable: D2
+        Sprint: S03
+      </documentation>
+    </userTask>
+    <userTask id="ut_adjuntar_justificacion_alta" name="Adjuntar Justificación" flowable:candidateGroups="POLIZA_OC_ALTA_PROVEEDOR_SOLICITAR" flowable:formKey="OC-02">
+      <documentation>
+        Vista: OC-02
+        Nombre: Validación de proveedor
+        Actor: Comprador
+        Accion: Adjuntar formato de justificación a la solicitud de alta
+        Responsable: D2
+        Sprint: S03
+      </documentation>
+    </userTask>
+    <userTask id="ut_decision_aprobacion_proveedor" name="Decisión de Aprobación de Proveedor (Graphite)" flowable:candidateGroups="POLIZA_OC_ALTA_PROVEEDOR_SOLICITAR" flowable:formKey="OC-02">
+      <documentation>
+        Vista: OC-02
+        Nombre: Validación de proveedor
+        Actor: Comprador / Responsable Alta
+        Accion: Registrar resolución de aprobación de proveedor desde Graphite
+        Responsable: D2
+        Sprint: S03
+      </documentation>
+    </userTask>
+    <exclusiveGateway id="gw_proveedor_aprobado" name="¿Proveedor Aprobado?">
+      <documentation>
+        Vista: OC-02
+        Nombre: Validación de proveedor
+        Actor: Sistema (Compuerta)
+        Accion: Evaluar aprobación del proveedor (APPROVE -&gt; sincronizar, REJECT -&gt; retorno EV)
+        Responsable: D2
+        Sprint: S03
+      </documentation>
+    </exclusiveGateway>
+    <serviceTask id="st_sincronizar_proveedor" name="Sincronizar Proveedor (Graphite -&gt; ms-pagos / QAD)" flowable:delegateExpression="${workflowAutoStepDelegate}">
+      <documentation>
+        Vista: OC-02
+        Nombre: Validación de proveedor
+        Actor: Sistema (Automático)
+        Accion: Actividad interna: sincronizar proveedor aprobado (Graphite -&gt; ms-pagos / QAD)
+        Responsable: D2
+        Sprint: S04
+      </documentation>
+    </serviceTask>
+    <endEvent id="end_retorno_evaluacion_proveedores" name="Retorno a Evaluación de Proveedores">
+      <documentation>
+        Vista: OC-02
+        Nombre: Validación de proveedor
+        Actor: Sistema (Evento Fin)
+        Accion: Fin por rechazo de proveedor: habilita retorno explícito a EV-01 desde UI
+        Responsable: D2
+        Sprint: S04
+      </documentation>
+    </endEvent>
+    
+    <!-- ==================================================
+         VISTA: OC-03
+         NOMBRE: Elaboración de orden de compra
+         FLUJO: GENERACION_OC
+         RESPONSABLE: D2
+         SPRINT: S04
+         ACTOR: Comprador
+         ACTIVIDADES:
+       - Generar Orden de Compra
+         REFERENCIA: prototipo_poliza_electronica_v3.html
+         ================================================== -->
+    <userTask id="ut_generar_oc" name="Generar Orden de Compra" flowable:candidateGroups="POLIZA_OC_GENERAR" flowable:formKey="OC-03">
+      <documentation>
+        Vista: OC-03
+        Nombre: Elaboración de orden de compra
+        Actor: Comprador
+        Accion: Elaborar y generar Orden de Compra (layout 040/2026)
+        Responsable: D2
+        Sprint: S04
+      </documentation>
+    </userTask>
+    
+    <!-- ==================================================
+         VISTA: OC-04
+         NOMBRE: Emisión y notificación
+         FLUJO: GENERACION_OC
+         RESPONSABLE: D2
+         SPRINT: S04
+         ACTOR: Comprador
+         ACTIVIDADES:
+       - Notificar OC a Proveedor y Solicitante
+       - Fin OC Generada
+         REFERENCIA: prototipo_poliza_electronica_v3.html
+         ================================================== -->
+    <serviceTask id="st_notificar_oc_proveedor_solicitante" name="Notificar OC a Proveedor y Solicitante" flowable:delegateExpression="${workflowAutoStepDelegate}">
+      <documentation>
+        Vista: OC-04
+        Nombre: Emisión y notificación
+        Actor: Sistema (Automático)
+        Accion: Actividad interna: notificar OC emitida a proveedor y solicitante
+        Responsable: D2
+        Sprint: S04
+      </documentation>
+    </serviceTask>
+    <endEvent id="end_oc_generada" name="Fin OC Generada">
+      <documentation>
+        Vista: OC-04
+        Nombre: Emisión y notificación
+        Actor: Sistema (Evento Fin)
+        Accion: Fin OC Generada (habilita continuidad manual a CF-01)
+        Responsable: D2
+        Sprint: S04
+      </documentation>
+    </endEvent>
+    <sequenceFlow id="sf_oc_01" sourceRef="start_generacion_oc" targetRef="ut_recibir_formato_justificacion" />
+    <sequenceFlow id="sf_oc_02" sourceRef="ut_recibir_formato_justificacion" targetRef="st_verificar_existencia_graphite" />
+    <sequenceFlow id="sf_oc_03" sourceRef="st_verificar_existencia_graphite" targetRef="gw_existe_en_graphite" />
+    <sequenceFlow id="sf_oc_04_si" name="Sí existe en Graphite" sourceRef="gw_existe_en_graphite" targetRef="ut_generar_oc">
+      <conditionExpression xsi:type="tFormalExpression">${existeEnGraphite == true}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_oc_05_no" name="No existe en Graphite" sourceRef="gw_existe_en_graphite" targetRef="st_avisar_alta_proveedor">
+      <conditionExpression xsi:type="tFormalExpression">${existeEnGraphite == false}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_oc_06" sourceRef="st_avisar_alta_proveedor" targetRef="ut_iniciar_solicitud_alta" />
+    <sequenceFlow id="sf_oc_07" sourceRef="ut_iniciar_solicitud_alta" targetRef="ut_adjuntar_justificacion_alta" />
+    <sequenceFlow id="sf_oc_08" sourceRef="ut_adjuntar_justificacion_alta" targetRef="ut_decision_aprobacion_proveedor" />
+    <sequenceFlow id="sf_oc_09" sourceRef="ut_decision_aprobacion_proveedor" targetRef="gw_proveedor_aprobado" />
+    <sequenceFlow id="sf_oc_10_aprob" name="APPROVE" sourceRef="gw_proveedor_aprobado" targetRef="st_sincronizar_proveedor">
+      <conditionExpression xsi:type="tFormalExpression">${lastAction == 'APPROVE'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_oc_11_rech" name="REJECT (Retorno a Evaluación)" sourceRef="gw_proveedor_aprobado" targetRef="end_retorno_evaluacion_proveedores">
+      <conditionExpression xsi:type="tFormalExpression">${lastAction == 'REJECT'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_oc_12_ret" name="RETURN (Corregir Alta)" sourceRef="gw_proveedor_aprobado" targetRef="ut_adjuntar_justificacion_alta">
+      <conditionExpression xsi:type="tFormalExpression">${lastAction == 'RETURN'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_oc_13" sourceRef="st_sincronizar_proveedor" targetRef="ut_generar_oc" />
+    <sequenceFlow id="sf_oc_14" sourceRef="ut_generar_oc" targetRef="st_notificar_oc_proveedor_solicitante" />
+    <sequenceFlow id="sf_oc_15" sourceRef="st_notificar_oc_proveedor_solicitante" targetRef="end_oc_generada" />
+    <textAnnotation id="ta_vista_OC_01">
+      <text>OC-01 — Bandeja de órdenes de compra (D2 | S03)</text>
+    </textAnnotation>
+    <association id="assoc_vista_OC_01" sourceRef="ta_vista_OC_01" targetRef="start_generacion_oc" />
+    <textAnnotation id="ta_vista_OC_02">
+      <text>OC-02 — Validación de proveedor (D2 | S03)</text>
+    </textAnnotation>
+    <association id="assoc_vista_OC_02" sourceRef="ta_vista_OC_02" targetRef="st_verificar_existencia_graphite" />
+    <textAnnotation id="ta_vista_OC_03">
+      <text>OC-03 — Elaboración de orden de compra (D2 | S04)</text>
+    </textAnnotation>
+    <association id="assoc_vista_OC_03" sourceRef="ta_vista_OC_03" targetRef="ut_generar_oc" />
+    <textAnnotation id="ta_vista_OC_04">
+      <text>OC-04 — Emisión y notificación (D2 | S04)</text>
+    </textAnnotation>
+    <association id="assoc_vista_OC_04" sourceRef="ta_vista_OC_04" targetRef="st_notificar_oc_proveedor_solicitante" />
+  </process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_GENERACION_OC">
+    <bpmndi:BPMNPlane id="BPMNPlane_GENERACION_OC" bpmnElement="GENERACION_OC">
+      <bpmndi:BPMNShape id="sh_start_generacion_oc" bpmnElement="start_generacion_oc">
+        <omgdc:Bounds x="40" y="182" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_ut_recibir_formato_justificacion" bpmnElement="ut_recibir_formato_justificacion">
+        <omgdc:Bounds x="120" y="160" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_st_verificar_existencia_graphite" bpmnElement="st_verificar_existencia_graphite">
+        <omgdc:Bounds x="300" y="160" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_gw_existe_en_graphite" bpmnElement="gw_existe_en_graphite" isMarkerVisible="true">
+        <omgdc:Bounds x="480" y="175" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_st_avisar_alta_proveedor" bpmnElement="st_avisar_alta_proveedor">
+        <omgdc:Bounds x="580" y="40" width="130" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_ut_iniciar_solicitud_alta" bpmnElement="ut_iniciar_solicitud_alta">
+        <omgdc:Bounds x="750" y="40" width="130" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_ut_adjuntar_justificacion_alta" bpmnElement="ut_adjuntar_justificacion_alta">
+        <omgdc:Bounds x="920" y="40" width="130" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_ut_decision_aprobacion_proveedor" bpmnElement="ut_decision_aprobacion_proveedor">
+        <omgdc:Bounds x="1090" y="40" width="140" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_gw_proveedor_aprobado" bpmnElement="gw_proveedor_aprobado" isMarkerVisible="true">
+        <omgdc:Bounds x="1270" y="50" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_st_sincronizar_proveedor" bpmnElement="st_sincronizar_proveedor">
+        <omgdc:Bounds x="1370" y="160" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_end_retorno_evaluacion_proveedores" bpmnElement="end_retorno_evaluacion_proveedores">
+        <omgdc:Bounds x="1390" y="57" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_ut_generar_oc" bpmnElement="ut_generar_oc">
+        <omgdc:Bounds x="1560" y="160" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_st_notificar_oc_proveedor_solicitante" bpmnElement="st_notificar_oc_proveedor_solicitante">
+        <omgdc:Bounds x="1740" y="160" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_end_oc_generada" bpmnElement="end_oc_generada">
+        <omgdc:Bounds x="1930" y="182" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="ed_sf_oc_01" bpmnElement="sf_oc_01">
+        <omgdi:waypoint x="76" y="200" />
+        <omgdi:waypoint x="120" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_oc_02" bpmnElement="sf_oc_02">
+        <omgdi:waypoint x="260" y="200" />
+        <omgdi:waypoint x="300" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_oc_03" bpmnElement="sf_oc_03">
+        <omgdi:waypoint x="440" y="200" />
+        <omgdi:waypoint x="480" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_oc_04_si" bpmnElement="sf_oc_04_si">
+        <omgdi:waypoint x="530" y="200" />
+        <omgdi:waypoint x="1560" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_oc_05_no" bpmnElement="sf_oc_05_no">
+        <omgdi:waypoint x="505" y="175" />
+        <omgdi:waypoint x="505" y="75" />
+        <omgdi:waypoint x="580" y="75" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_oc_06" bpmnElement="sf_oc_06">
+        <omgdi:waypoint x="710" y="75" />
+        <omgdi:waypoint x="750" y="75" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_oc_07" bpmnElement="sf_oc_07">
+        <omgdi:waypoint x="880" y="75" />
+        <omgdi:waypoint x="920" y="75" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_oc_08" bpmnElement="sf_oc_08">
+        <omgdi:waypoint x="1050" y="75" />
+        <omgdi:waypoint x="1090" y="75" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_oc_09" bpmnElement="sf_oc_09">
+        <omgdi:waypoint x="1230" y="75" />
+        <omgdi:waypoint x="1270" y="75" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_oc_10_aprob" bpmnElement="sf_oc_10_aprob">
+        <omgdi:waypoint x="1295" y="100" />
+        <omgdi:waypoint x="1295" y="200" />
+        <omgdi:waypoint x="1370" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_oc_11_rech" bpmnElement="sf_oc_11_rech">
+        <omgdi:waypoint x="1320" y="75" />
+        <omgdi:waypoint x="1390" y="75" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_oc_12_ret" bpmnElement="sf_oc_12_ret">
+        <omgdi:waypoint x="1295" y="50" />
+        <omgdi:waypoint x="1295" y="15" />
+        <omgdi:waypoint x="985" y="15" />
+        <omgdi:waypoint x="985" y="40" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_oc_13" bpmnElement="sf_oc_13">
+        <omgdi:waypoint x="1510" y="200" />
+        <omgdi:waypoint x="1560" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_oc_14" bpmnElement="sf_oc_14">
+        <omgdi:waypoint x="1700" y="200" />
+        <omgdi:waypoint x="1740" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_oc_15" bpmnElement="sf_oc_15">
+        <omgdi:waypoint x="1890" y="200" />
+        <omgdi:waypoint x="1930" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="shape_ta_vista_OC_01" bpmnElement="ta_vista_OC_01">
+        <omgdc:Bounds x="30.0" y="117.0" width="210.0" height="42.0" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="edge_assoc_vista_OC_01" bpmnElement="assoc_vista_OC_01">
+        <omgdi:waypoint x="135.0" y="159.0" />
+        <omgdi:waypoint x="58.0" y="182.0" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="shape_ta_vista_OC_02" bpmnElement="ta_vista_OC_02">
+        <omgdc:Bounds x="290.0" y="95.0" width="210.0" height="42.0" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="edge_assoc_vista_OC_02" bpmnElement="assoc_vista_OC_02">
+        <omgdi:waypoint x="395.0" y="137.0" />
+        <omgdi:waypoint x="370.0" y="160.0" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="shape_ta_vista_OC_03" bpmnElement="ta_vista_OC_03">
+        <omgdc:Bounds x="1550.0" y="95.0" width="210.0" height="42.0" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="edge_assoc_vista_OC_03" bpmnElement="assoc_vista_OC_03">
+        <omgdi:waypoint x="1655.0" y="137.0" />
+        <omgdi:waypoint x="1630.0" y="160.0" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="shape_ta_vista_OC_04" bpmnElement="ta_vista_OC_04">
+        <omgdc:Bounds x="1730.0" y="95.0" width="210.0" height="42.0" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="edge_assoc_vista_OC_04" bpmnElement="assoc_vista_OC_04">
+        <omgdi:waypoint x="1835.0" y="137.0" />
+        <omgdi:waypoint x="1815.0" y="160.0" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
 </definitions>

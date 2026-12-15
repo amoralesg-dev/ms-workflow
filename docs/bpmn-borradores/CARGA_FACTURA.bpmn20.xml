@@ -1,130 +1,322 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
-             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-             xmlns:flowable="http://flowable.org/bpmn"
-             xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
-             xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC"
-             xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI"
-             targetNamespace="http://www.rassini.com/bpmn/poliza">
-
-    <!-- BORRADOR FIEL AL MASTER PROVEEDORES (NO DESPLEGAR AUN): CARGA_FACTURA -->
-    <!-- Distingue actividades externas del Proveedor (Portal CxP / externo) vs Portal Interno -->
-    <!-- La comparacion Factura vs OC corresponde a REGISTRO_FACTURA, NO a este proceso -->
-    <process id="CARGA_FACTURA" name="Carga de Factura (Borrador Master)" isExecutable="true">
-
-        <!-- Evento inicio: Recibe OC (actividad externa del proveedor al recibir notificacion de OC) -->
-        <startEvent id="start_recibe_oc" name="Recibe OC (Proveedor)"/>
-
-        <!-- Actividad externa del proveedor: Genera Factura (representada como receiveTask / evento de espera externo, no userTask interna) -->
-        <receiveTask id="rt_genera_factura_proveedor" name="Genera Factura (Proveedor - Externo)">
-            <documentation>Actividad externa del proveedor fuera de Póliza Electrónica. Se desbloquea al cargar factura en Portal.</documentation>
-        </receiveTask>
-
-        <!-- Actividad Portal: Carga Factura -->
-        <userTask id="ut_carga_factura"
-                  name="Carga Factura"
-                  flowable:assignee="${requestedBy}"
-                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
-            <documentation>Carril Proveedor/Portal: Carga de XML/PDF de factura. [Nota: confirmar si la carga ocurre en Portal CxP o Póliza].</documentation>
-        </userTask>
-
-        <!-- Decision: ¿Complementos Pago Completos? -->
-        <exclusiveGateway id="gw_complementos_completos" name="¿Complementos Pago Completos?"/>
-
-        <!-- Carga Complementos (cuando faltan complementos previos) -->
-        <userTask id="ut_carga_complementos"
-                  name="Carga Complementos de Pago"
-                  flowable:assignee="${requestedBy}"
-                  flowable:candidateGroups="POLIZA_EV_REQUISICION_CREAR">
-            <documentation>Carril Proveedor/Portal: Carga de complementos de pago faltantes antes de registrar nueva factura.</documentation>
-        </userTask>
-
-        <!-- Registra Factura -->
-        <serviceTask id="st_registra_factura"
-                     name="Registra Factura (Portal)"
-                     flowable:delegateExpression="${workflowAutoStepDelegate}">
-            <documentation>Carril Portal: Registro inicial del comprobante recibido.</documentation>
-        </serviceTask>
-
-        <!-- Valida XML Factura -->
-        <serviceTask id="st_valida_xml_factura"
-                     name="Valida XML Factura (Portal)"
-                     flowable:delegateExpression="${workflowAutoStepDelegate}">
-            <documentation>Carril Portal: Validación estructural y fiscal del XML CFDI (reglas detalladas pendientes en NEG-02).</documentation>
-        </serviceTask>
-
-        <!-- Extrae Datos de XML -->
-        <serviceTask id="st_extrae_datos_xml"
-                     name="Extrae Datos de XML (Portal)"
-                     flowable:delegateExpression="${workflowAutoStepDelegate}">
-            <documentation>Carril Portal: Extracción de UUID, RFC, montos, impuestos y conceptos del XML.</documentation>
-        </serviceTask>
-
-        <!-- Decision: ¿Factura Valida? -->
-        <exclusiveGateway id="gw_factura_valida" name="¿Factura Válida?"/>
-
-        <!-- Prerregistro de Solicitud -->
-        <serviceTask id="st_prerregistro_solicitud"
-                     name="Prerregistro de Solicitud (Portal)"
-                     flowable:delegateExpression="${workflowAutoStepDelegate}">
-            <documentation>Carril Portal: Genera el prerregistro de solicitud para iniciar REGISTRO_FACTURA.</documentation>
-        </serviceTask>
-
-        <endEvent id="end_prerregistro_completado" name="Fin Carga Factura (Prerregistro Listo)"/>
-
-        <!-- Secuencias -->
-        <sequenceFlow id="sf_cf_01" sourceRef="start_recibe_oc" targetRef="rt_genera_factura_proveedor"/>
-        <sequenceFlow id="sf_cf_02" sourceRef="rt_genera_factura_proveedor" targetRef="ut_carga_factura"/>
-        <sequenceFlow id="sf_cf_03" sourceRef="ut_carga_factura" targetRef="gw_complementos_completos"/>
-
-        <sequenceFlow id="sf_cf_04_si" name="Complementos Completos" sourceRef="gw_complementos_completos" targetRef="st_registra_factura">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${complementosPagoCompletos == true}]]></conditionExpression>
-        </sequenceFlow>
-        <sequenceFlow id="sf_cf_05_no" name="Faltan Complementos" sourceRef="gw_complementos_completos" targetRef="ut_carga_complementos">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${complementosPagoCompletos == false}]]></conditionExpression>
-        </sequenceFlow>
-        <sequenceFlow id="sf_cf_06_ret_comp" sourceRef="ut_carga_complementos" targetRef="ut_carga_factura"/>
-
-        <sequenceFlow id="sf_cf_07" sourceRef="st_registra_factura" targetRef="st_valida_xml_factura"/>
-        <sequenceFlow id="sf_cf_08" sourceRef="st_valida_xml_factura" targetRef="st_extrae_datos_xml"/>
-        <sequenceFlow id="sf_cf_09" sourceRef="st_extrae_datos_xml" targetRef="gw_factura_valida"/>
-
-        <sequenceFlow id="sf_cf_10_si" name="Factura Válida" sourceRef="gw_factura_valida" targetRef="st_prerregistro_solicitud">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${facturaValida == true}]]></conditionExpression>
-        </sequenceFlow>
-        <sequenceFlow id="sf_cf_11_no" name="Factura Inválida (Corrección)" sourceRef="gw_factura_valida" targetRef="ut_carga_factura">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${facturaValida == false}]]></conditionExpression>
-        </sequenceFlow>
-
-        <sequenceFlow id="sf_cf_12" sourceRef="st_prerregistro_solicitud" targetRef="end_prerregistro_completado"/>
-    </process>
-
-    <bpmndi:BPMNDiagram id="BPMNDiagram_CARGA_FACTURA">
-        <bpmndi:BPMNPlane id="BPMNPlane_CARGA_FACTURA" bpmnElement="CARGA_FACTURA">
-            <bpmndi:BPMNShape id="sh_start_recibe_oc" bpmnElement="start_recibe_oc"><omgdc:Bounds x="40" y="162" width="36" height="36"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_rt_genera_factura_proveedor" bpmnElement="rt_genera_factura_proveedor"><omgdc:Bounds x="120" y="140" width="140" height="80"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_ut_carga_factura" bpmnElement="ut_carga_factura"><omgdc:Bounds x="300" y="140" width="130" height="80"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_gw_complementos_completos" bpmnElement="gw_complementos_completos" isMarkerVisible="true"><omgdc:Bounds x="470" y="155" width="50" height="50"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_ut_carga_complementos" bpmnElement="ut_carga_complementos"><omgdc:Bounds x="430" y="40" width="140" height="70"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_st_registra_factura" bpmnElement="st_registra_factura"><omgdc:Bounds x="570" y="140" width="130" height="80"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_st_valida_xml_factura" bpmnElement="st_valida_xml_factura"><omgdc:Bounds x="740" y="140" width="130" height="80"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_st_extrae_datos_xml" bpmnElement="st_extrae_datos_xml"><omgdc:Bounds x="910" y="140" width="130" height="80"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_gw_factura_valida" bpmnElement="gw_factura_valida" isMarkerVisible="true"><omgdc:Bounds x="1080" y="155" width="50" height="50"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_st_prerregistro_solicitud" bpmnElement="st_prerregistro_solicitud"><omgdc:Bounds x="1180" y="140" width="140" height="80"/></bpmndi:BPMNShape>
-            <bpmndi:BPMNShape id="sh_end_prerregistro_completado" bpmnElement="end_prerregistro_completado"><omgdc:Bounds x="1360" y="162" width="36" height="36"/></bpmndi:BPMNShape>
-
-            <bpmndi:BPMNEdge id="ed_sf_cf_01" bpmnElement="sf_cf_01"><omgdi:waypoint x="76" y="180"/><omgdi:waypoint x="120" y="180"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_cf_02" bpmnElement="sf_cf_02"><omgdi:waypoint x="260" y="180"/><omgdi:waypoint x="300" y="180"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_cf_03" bpmnElement="sf_cf_03"><omgdi:waypoint x="430" y="180"/><omgdi:waypoint x="470" y="180"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_cf_04_si" bpmnElement="sf_cf_04_si"><omgdi:waypoint x="520" y="180"/><omgdi:waypoint x="570" y="180"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_cf_05_no" bpmnElement="sf_cf_05_no"><omgdi:waypoint x="495" y="155"/><omgdi:waypoint x="495" y="110"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_cf_06_ret_comp" bpmnElement="sf_cf_06_ret_comp"><omgdi:waypoint x="430" y="75"/><omgdi:waypoint x="365" y="75"/><omgdi:waypoint x="365" y="140"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_cf_07" bpmnElement="sf_cf_07"><omgdi:waypoint x="700" y="180"/><omgdi:waypoint x="740" y="180"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_cf_08" bpmnElement="sf_cf_08"><omgdi:waypoint x="870" y="180"/><omgdi:waypoint x="910" y="180"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_cf_09" bpmnElement="sf_cf_09"><omgdi:waypoint x="1040" y="180"/><omgdi:waypoint x="1080" y="180"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_cf_10_si" bpmnElement="sf_cf_10_si"><omgdi:waypoint x="1130" y="180"/><omgdi:waypoint x="1180" y="180"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_cf_11_no" bpmnElement="sf_cf_11_no"><omgdi:waypoint x="1105" y="205"/><omgdi:waypoint x="1105" y="260"/><omgdi:waypoint x="365" y="260"/><omgdi:waypoint x="365" y="220"/></bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="ed_sf_cf_12" bpmnElement="sf_cf_12"><omgdi:waypoint x="1320" y="180"/><omgdi:waypoint x="1360" y="180"/></bpmndi:BPMNEdge>
-        </bpmndi:BPMNPlane>
-    </bpmndi:BPMNDiagram>
+<?xml version='1.0' encoding='utf-8'?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:flowable="http://flowable.org/bpmn" xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC" xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" targetNamespace="http://www.rassini.com/bpmn/poliza">
+  <process id="CARGA_FACTURA" name="Carga de Factura (Borrador Master)" isExecutable="true">
+    
+    <!-- ==================================================
+         VISTA: CF-01
+         NOMBRE: Bandeja de facturas
+         FLUJO: CARGA_FACTURA
+         RESPONSABLE: D2
+         SPRINT: S05
+         ACTOR: Usuario interno autorizado
+         ACTIVIDADES:
+       - Recibe OC (Proveedor)
+       - Genera Factura (Proveedor - Externo)
+         REFERENCIA: prototipo_poliza_electronica_v3.html
+         ================================================== -->
+    <startEvent id="start_recibe_oc" name="Recibe OC (Proveedor)">
+      <documentation>
+        Vista: CF-01
+        Nombre: Bandeja de facturas
+        Actor: Usuario interno autorizado
+        Accion: Iniciar CARGA_FACTURA desde Bandeja de facturas (proveedor externo no entra al portal)
+        Responsable: D2
+        Sprint: S05
+      </documentation>
+    </startEvent>
+    <receiveTask id="rt_genera_factura_proveedor" name="Genera Factura (Proveedor - Externo)">
+      <documentation>
+        Vista: CF-01
+        Nombre: Bandeja de facturas
+        Actor: Evento Externo (Recepción)
+        Accion: Actividad externa: recepción de factura generada por proveedor (correlación interna)
+        Responsable: D2
+        Sprint: S05
+      </documentation>
+    </receiveTask>
+    
+    <!-- ==================================================
+         VISTA: CF-02
+         NOMBRE: Carga documental
+         FLUJO: CARGA_FACTURA
+         RESPONSABLE: D2
+         SPRINT: S05
+         ACTOR: Usuario interno autorizado
+         ACTIVIDADES:
+       - Carga Factura
+       - ¿Complementos Pago Completos?
+       - Carga Complementos de Pago
+       - Registra Factura (Portal)
+         REFERENCIA: prototipo_poliza_electronica_v3.html
+         ================================================== -->
+    <userTask id="ut_carga_factura" name="Carga Factura" flowable:assignee="${requestedBy}" flowable:candidateGroups="POLIZA_CF_GESTIONAR" flowable:formKey="CF-02">
+      <documentation>
+        Vista: CF-02
+        Nombre: Carga documental
+        Actor: Usuario interno autorizado
+        Accion: Cargar archivo XML y representación PDF de la factura
+        Responsable: D2
+        Sprint: S05
+      </documentation>
+    </userTask>
+    <exclusiveGateway id="gw_complementos_completos" name="¿Complementos Pago Completos?">
+      <documentation>
+        Vista: CF-02
+        Nombre: Carga documental
+        Actor: Sistema (Compuerta)
+        Accion: Evaluar si los complementos de pago aplicables están completos
+        Responsable: D2
+        Sprint: S05
+      </documentation>
+    </exclusiveGateway>
+    <userTask id="ut_carga_complementos" name="Carga Complementos de Pago" flowable:assignee="${requestedBy}" flowable:candidateGroups="POLIZA_CF_GESTIONAR" flowable:formKey="CF-02">
+      <documentation>
+        Vista: CF-02
+        Nombre: Carga documental
+        Actor: Usuario interno autorizado
+        Accion: Cargar complementos de pago aplicables
+        Responsable: D2
+        Sprint: S05
+      </documentation>
+    </userTask>
+    <serviceTask id="st_registra_factura" name="Registra Factura (Portal)" flowable:delegateExpression="${workflowAutoStepDelegate}">
+      <documentation>
+        Vista: CF-02
+        Nombre: Carga documental
+        Actor: Sistema (Automático)
+        Accion: Actividad interna: registrar factura y adjuntos en expediente
+        Responsable: D2
+        Sprint: S05
+      </documentation>
+    </serviceTask>
+    
+    <!-- ==================================================
+         VISTA: CF-03
+         NOMBRE: Validación y extracción XML
+         FLUJO: CARGA_FACTURA
+         RESPONSABLE: D2
+         SPRINT: S06
+         ACTOR: Usuario interno autorizado
+         ACTIVIDADES:
+       - Valida XML Factura (Portal)
+       - Extrae Datos de XML (Portal)
+       - ¿Factura Válida?
+         REFERENCIA: prototipo_poliza_electronica_v3.html
+         ================================================== -->
+    <serviceTask id="st_valida_xml_factura" name="Valida XML Factura (Portal)" flowable:delegateExpression="${workflowAutoStepDelegate}">
+      <documentation>
+        Vista: CF-03
+        Nombre: Validación y extracción XML
+        Actor: Sistema (Automático)
+        Accion: Actividad interna: validar CFDI XML (estructura, reglas fiscales / CloudCore)
+        Responsable: D2
+        Sprint: S06
+      </documentation>
+    </serviceTask>
+    <serviceTask id="st_extrae_datos_xml" name="Extrae Datos de XML (Portal)" flowable:delegateExpression="${workflowAutoStepDelegate}">
+      <documentation>
+        Vista: CF-03
+        Nombre: Validación y extracción XML
+        Actor: Sistema (Automático)
+        Accion: Actividad interna: extraer UUID, RFC, importes, moneda y método de pago del XML
+        Responsable: D2
+        Sprint: S06
+      </documentation>
+    </serviceTask>
+    <exclusiveGateway id="gw_factura_valida" name="¿Factura Válida?">
+      <documentation>
+        Vista: CF-03
+        Nombre: Validación y extracción XML
+        Actor: Sistema (Compuerta)
+        Accion: Evaluar facturaValida (true -&gt; CF-04, false -&gt; retorno CF-02)
+        Responsable: D2
+        Sprint: S06
+      </documentation>
+    </exclusiveGateway>
+    
+    <!-- ==================================================
+         VISTA: CF-04
+         NOMBRE: Pre-registro de solicitud
+         FLUJO: CARGA_FACTURA
+         RESPONSABLE: D2
+         SPRINT: S06
+         ACTOR: Usuario interno autorizado
+         ACTIVIDADES:
+       - Prerregistro de Solicitud (Portal)
+       - Fin Carga Factura (Prerregistro Listo)
+         REFERENCIA: prototipo_poliza_electronica_v3.html
+         ================================================== -->
+    <serviceTask id="st_prerregistro_solicitud" name="Prerregistro de Solicitud (Portal)" flowable:delegateExpression="${workflowAutoStepDelegate}">
+      <documentation>
+        Vista: CF-04
+        Nombre: Pre-registro de solicitud
+        Actor: Sistema (Automático)
+        Accion: Actividad interna: confirmar pre-registro de solicitud listo para RF-01
+        Responsable: D2
+        Sprint: S06
+      </documentation>
+    </serviceTask>
+    <endEvent id="end_prerregistro_completado" name="Fin Carga Factura (Prerregistro Listo)">
+      <documentation>
+        Vista: CF-04
+        Nombre: Pre-registro de solicitud
+        Actor: Sistema (Evento Fin)
+        Accion: Fin Carga Factura (habilita inicio manual de REGISTRO_FACTURA en RF-01)
+        Responsable: D2
+        Sprint: S06
+      </documentation>
+    </endEvent>
+    <sequenceFlow id="sf_cf_01" sourceRef="start_recibe_oc" targetRef="rt_genera_factura_proveedor" />
+    <sequenceFlow id="sf_cf_02" sourceRef="rt_genera_factura_proveedor" targetRef="ut_carga_factura" />
+    <sequenceFlow id="sf_cf_03" sourceRef="ut_carga_factura" targetRef="gw_complementos_completos" />
+    <sequenceFlow id="sf_cf_04_si" name="Complementos Completos" sourceRef="gw_complementos_completos" targetRef="st_registra_factura">
+      <conditionExpression xsi:type="tFormalExpression">${complementosPagoCompletos == true}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_cf_05_no" name="Faltan Complementos" sourceRef="gw_complementos_completos" targetRef="ut_carga_complementos">
+      <conditionExpression xsi:type="tFormalExpression">${complementosPagoCompletos == false}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_cf_06_ret_comp" sourceRef="ut_carga_complementos" targetRef="ut_carga_factura" />
+    <sequenceFlow id="sf_cf_07" sourceRef="st_registra_factura" targetRef="st_valida_xml_factura" />
+    <sequenceFlow id="sf_cf_08" sourceRef="st_valida_xml_factura" targetRef="st_extrae_datos_xml" />
+    <sequenceFlow id="sf_cf_09" sourceRef="st_extrae_datos_xml" targetRef="gw_factura_valida" />
+    <sequenceFlow id="sf_cf_10_si" name="Factura Válida" sourceRef="gw_factura_valida" targetRef="st_prerregistro_solicitud">
+      <conditionExpression xsi:type="tFormalExpression">${facturaValida == true}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_cf_11_no" name="Factura Inválida (Corrección)" sourceRef="gw_factura_valida" targetRef="ut_carga_factura">
+      <conditionExpression xsi:type="tFormalExpression">${facturaValida == false}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="sf_cf_12" sourceRef="st_prerregistro_solicitud" targetRef="end_prerregistro_completado" />
+    <textAnnotation id="ta_vista_CF_01">
+      <text>CF-01 — Bandeja de facturas (D2 | S05)</text>
+    </textAnnotation>
+    <association id="assoc_vista_CF_01" sourceRef="ta_vista_CF_01" targetRef="start_recibe_oc" />
+    <textAnnotation id="ta_vista_CF_02">
+      <text>CF-02 — Carga documental (D2 | S05)</text>
+    </textAnnotation>
+    <association id="assoc_vista_CF_02" sourceRef="ta_vista_CF_02" targetRef="ut_carga_factura" />
+    <textAnnotation id="ta_vista_CF_03">
+      <text>CF-03 — Validación y extracción XML (D2 | S06)</text>
+    </textAnnotation>
+    <association id="assoc_vista_CF_03" sourceRef="ta_vista_CF_03" targetRef="st_valida_xml_factura" />
+    <textAnnotation id="ta_vista_CF_04">
+      <text>CF-04 — Pre-registro de solicitud (D2 | S06)</text>
+    </textAnnotation>
+    <association id="assoc_vista_CF_04" sourceRef="ta_vista_CF_04" targetRef="st_prerregistro_solicitud" />
+  </process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_CARGA_FACTURA">
+    <bpmndi:BPMNPlane id="BPMNPlane_CARGA_FACTURA" bpmnElement="CARGA_FACTURA">
+      <bpmndi:BPMNShape id="sh_start_recibe_oc" bpmnElement="start_recibe_oc">
+        <omgdc:Bounds x="40" y="162" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_rt_genera_factura_proveedor" bpmnElement="rt_genera_factura_proveedor">
+        <omgdc:Bounds x="120" y="140" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_ut_carga_factura" bpmnElement="ut_carga_factura">
+        <omgdc:Bounds x="300" y="140" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_gw_complementos_completos" bpmnElement="gw_complementos_completos" isMarkerVisible="true">
+        <omgdc:Bounds x="470" y="155" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_ut_carga_complementos" bpmnElement="ut_carga_complementos">
+        <omgdc:Bounds x="430" y="40" width="140" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_st_registra_factura" bpmnElement="st_registra_factura">
+        <omgdc:Bounds x="570" y="140" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_st_valida_xml_factura" bpmnElement="st_valida_xml_factura">
+        <omgdc:Bounds x="740" y="140" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_st_extrae_datos_xml" bpmnElement="st_extrae_datos_xml">
+        <omgdc:Bounds x="910" y="140" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_gw_factura_valida" bpmnElement="gw_factura_valida" isMarkerVisible="true">
+        <omgdc:Bounds x="1080" y="155" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_st_prerregistro_solicitud" bpmnElement="st_prerregistro_solicitud">
+        <omgdc:Bounds x="1180" y="140" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sh_end_prerregistro_completado" bpmnElement="end_prerregistro_completado">
+        <omgdc:Bounds x="1360" y="162" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="ed_sf_cf_01" bpmnElement="sf_cf_01">
+        <omgdi:waypoint x="76" y="180" />
+        <omgdi:waypoint x="120" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_cf_02" bpmnElement="sf_cf_02">
+        <omgdi:waypoint x="260" y="180" />
+        <omgdi:waypoint x="300" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_cf_03" bpmnElement="sf_cf_03">
+        <omgdi:waypoint x="430" y="180" />
+        <omgdi:waypoint x="470" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_cf_04_si" bpmnElement="sf_cf_04_si">
+        <omgdi:waypoint x="520" y="180" />
+        <omgdi:waypoint x="570" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_cf_05_no" bpmnElement="sf_cf_05_no">
+        <omgdi:waypoint x="495" y="155" />
+        <omgdi:waypoint x="495" y="110" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_cf_06_ret_comp" bpmnElement="sf_cf_06_ret_comp">
+        <omgdi:waypoint x="430" y="75" />
+        <omgdi:waypoint x="365" y="75" />
+        <omgdi:waypoint x="365" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_cf_07" bpmnElement="sf_cf_07">
+        <omgdi:waypoint x="700" y="180" />
+        <omgdi:waypoint x="740" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_cf_08" bpmnElement="sf_cf_08">
+        <omgdi:waypoint x="870" y="180" />
+        <omgdi:waypoint x="910" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_cf_09" bpmnElement="sf_cf_09">
+        <omgdi:waypoint x="1040" y="180" />
+        <omgdi:waypoint x="1080" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_cf_10_si" bpmnElement="sf_cf_10_si">
+        <omgdi:waypoint x="1130" y="180" />
+        <omgdi:waypoint x="1180" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_cf_11_no" bpmnElement="sf_cf_11_no">
+        <omgdi:waypoint x="1105" y="205" />
+        <omgdi:waypoint x="1105" y="260" />
+        <omgdi:waypoint x="365" y="260" />
+        <omgdi:waypoint x="365" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ed_sf_cf_12" bpmnElement="sf_cf_12">
+        <omgdi:waypoint x="1320" y="180" />
+        <omgdi:waypoint x="1360" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="shape_ta_vista_CF_01" bpmnElement="ta_vista_CF_01">
+        <omgdc:Bounds x="30.0" y="97.0" width="210.0" height="42.0" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="edge_assoc_vista_CF_01" bpmnElement="assoc_vista_CF_01">
+        <omgdi:waypoint x="135.0" y="139.0" />
+        <omgdi:waypoint x="58.0" y="162.0" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="shape_ta_vista_CF_02" bpmnElement="ta_vista_CF_02">
+        <omgdc:Bounds x="290.0" y="75.0" width="210.0" height="42.0" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="edge_assoc_vista_CF_02" bpmnElement="assoc_vista_CF_02">
+        <omgdi:waypoint x="395.0" y="117.0" />
+        <omgdi:waypoint x="365.0" y="140.0" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="shape_ta_vista_CF_03" bpmnElement="ta_vista_CF_03">
+        <omgdc:Bounds x="730.0" y="75.0" width="210.0" height="42.0" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="edge_assoc_vista_CF_03" bpmnElement="assoc_vista_CF_03">
+        <omgdi:waypoint x="835.0" y="117.0" />
+        <omgdi:waypoint x="805.0" y="140.0" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="shape_ta_vista_CF_04" bpmnElement="ta_vista_CF_04">
+        <omgdc:Bounds x="1170.0" y="75.0" width="210.0" height="42.0" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="edge_assoc_vista_CF_04" bpmnElement="assoc_vista_CF_04">
+        <omgdi:waypoint x="1275.0" y="117.0" />
+        <omgdi:waypoint x="1250.0" y="140.0" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
 </definitions>
