@@ -346,15 +346,16 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public List<WorkflowTaskDTO> getMyTasks(String username, Set<String> roles, String costCenterCode, String applicationCode) {
         return getMyTasks(username, roles, costCenterCode, applicationCode, null, null, "desc");
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public List<WorkflowTaskDTO> getMyTasks(String username, Set<String> roles, String costCenterCode, String applicationCode,
                                             Integer page, Integer size, String sort) {
+        substitutionService.processExpiredSubstitutionsAndDelegations();
         var query = taskService.createTaskQuery().active().orderByTaskCreateTime();
         List<Task> allActiveTasks = "asc".equalsIgnoreCase(sort) ? query.asc().list() : query.desc().list();
 

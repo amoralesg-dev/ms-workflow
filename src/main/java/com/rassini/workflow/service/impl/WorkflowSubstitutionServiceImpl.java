@@ -150,6 +150,8 @@ public class WorkflowSubstitutionServiceImpl implements WorkflowSubstitutionServ
         sub.setCancellationReason(request.getReason().trim());
         sub.setUpdatedAt(now);
         substitutionRepository.save(sub);
+        revertDelegationsForSubstitution(sub, "REVOKED", requesterUsername,
+                "Cancelación de suplencia #" + sub.getId() + ": " + request.getReason().trim(), now);
         return toDTO(sub);
     }
 
@@ -244,6 +246,7 @@ public class WorkflowSubstitutionServiceImpl implements WorkflowSubstitutionServ
                 .status("ACTIVE")
                 .startsAt(now)
                 .expiresAt(sub.getEndsAt())
+                .substitutionId(sub.getId())
                 .createdAt(now)
                 .build());
 
@@ -292,19 +295,111 @@ public class WorkflowSubstitutionServiceImpl implements WorkflowSubstitutionServ
         return Optional.empty();
     }
 
-    private void refreshStatus(WorkflowApproverSubstitution s, LocalDateTime now) {
+    @Override
+    @Transactional
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelayString = "${app.workflow.substitution.expiration-sweep-ms:60000}")
+    public int processExpiredSubstitutionsAndDelegations() {
+        LocalDateTime now = LocalDateTime.now();
+        int reverted = 0;
+
+        List<WorkflowApproverSubstitution> expiredSubs =
+                substitutionRepository.findByStatusInAndEndsAtLessThanEqual(List.of("SCHEDULED", "ACTIVE"), now);
+        for (WorkflowApproverSubstitution s : expiredSubs) {
+            reverted += refreshStatus(s, now);
+        }
+
+        List<WorkflowTaskDelegation> expiredDelegations =
+                delegationRepository.findByStatusAndExpiresAtLessThanEqual("ACTIVE", now);
+        for (WorkflowTaskDelegation del : expiredDelegations) {
+            if (revertSingleDelegation(del, "EXPIRED", "SYSTEM_SCHEDULER",
+                    "Vencimiento automático de delegación #" + del.getId(), now)) {
+                reverted++;
+            }
+        }
+        return reverted;
+    }
+
+    private int refreshStatus(WorkflowApproverSubstitution s, LocalDateTime now) {
         if ("CANCELLED".equals(s.getStatus()) || "EXPIRED".equals(s.getStatus())) {
-            return;
+            return 0;
         }
         if (!now.isBefore(s.getEndsAt())) {
             s.setStatus("EXPIRED");
             s.setUpdatedAt(now);
             substitutionRepository.save(s);
+            return revertDelegationsForSubstitution(s, "EXPIRED", "SYSTEM_SCHEDULER",
+                    "Vencimiento automático de suplencia programada #" + s.getId(), now);
         } else if ("SCHEDULED".equals(s.getStatus()) && !now.isBefore(s.getStartsAt())) {
             s.setStatus("ACTIVE");
             s.setUpdatedAt(now);
             substitutionRepository.save(s);
         }
+        return 0;
+    }
+
+    private int revertDelegationsForSubstitution(WorkflowApproverSubstitution sub,
+                                                 String targetStatus,
+                                                 String actor,
+                                                 String reason,
+                                                 LocalDateTime now) {
+        List<WorkflowTaskDelegation> activeLinked =
+                delegationRepository.findBySubstitutionIdAndStatus(sub.getId(), "ACTIVE");
+        int count = 0;
+        for (WorkflowTaskDelegation del : activeLinked) {
+            if (revertSingleDelegation(del, targetStatus, actor, reason, now)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private boolean revertSingleDelegation(WorkflowTaskDelegation del,
+                                           String targetStatus,
+                                           String actor,
+                                           String reason,
+                                           LocalDateTime now) {
+        if (!"ACTIVE".equals(del.getStatus())) {
+            return false;
+        }
+        Task task = taskService.createTaskQuery().taskId(del.getTaskId()).active().singleResult();
+        del.setStatus(targetStatus);
+        del.setRevokedBy(actor);
+        del.setRevokedAt(now);
+        del.setRevocationReason(reason);
+        delegationRepository.save(del);
+
+        if (task == null) {
+            // Tarea ya completada o cancelada: no modificar en Flowable
+            return false;
+        }
+        if (del.getDelegatedTo() == null || !del.getDelegatedTo().equalsIgnoreCase(task.getAssignee())) {
+            // Tarea reasignada posteriormente por otro mecanismo: no sobrescribir
+            return false;
+        }
+
+        if (del.getOriginalOwner() != null && !del.getOriginalOwner().isBlank()) {
+            taskService.setAssignee(task.getId(), del.getOriginalOwner());
+        } else {
+            taskService.setAssignee(task.getId(), null);
+        }
+        taskService.setOwner(task.getId(), null);
+
+        String idempotencyKey = task.getId() + ":DELEGATION_REVERT:" + del.getId() + ":" + targetStatus;
+        if (actionLogRepository.findByIdempotencyKey(idempotencyKey).isEmpty()) {
+            actionLogRepository.save(WorkflowTaskActionLog.builder()
+                    .processInstanceId(del.getProcessInstanceId())
+                    .taskId(task.getId())
+                    .taskDefinitionKey(task.getTaskDefinitionKey())
+                    .taskName(task.getName())
+                    .actionType("EXPIRED".equals(targetStatus) ? "DELEGATION_EXPIRED" : "DELEGATION_REVOKED")
+                    .performedBy(actor)
+                    .comment("Tarea devuelta al titular " + del.getOriginalOwner()
+                            + " desde sustituto " + del.getDelegatedTo() + ". " + reason)
+                    .idempotencyKey(idempotencyKey)
+                    .createdAt(now)
+                    .build());
+        }
+        return true;
     }
 
     private void assertNoCycle(String titular, String substitute) {

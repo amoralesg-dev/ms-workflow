@@ -22,4 +22,6 @@ public interface WorkflowSubstitutionService {
     List<WorkflowTaskDelegationDTO> getTasksReceivedBySubstitution(String substituteUsername);
 
     void applyActiveSubstitutionsToTasks(WorkflowInstanceLink link, List<Task> tasks);
+
+    int processExpiredSubstitutionsAndDelegations();
 }

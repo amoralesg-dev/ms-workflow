@@ -63,6 +63,9 @@ public class WorkflowTaskDelegation {
     @Column(name = "revocation_reason", length = 500)
     private String revocationReason;
 
+    @Column(name = "substitution_id")
+    private Long substitutionId;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 }

@@ -197,4 +197,108 @@ class WorkflowSubstitutionIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].substituteUsername").value("s2_suplente_api"));
     }
+
+    @Test
+    void reversionAlTitular_trasVencimientoCancelacionIdempotenciaYAislamientoDeDelegacionPuntual() {
+        String titular = "titular_rev_cc";
+        String suplente = "suplente_rev_sin_rol";
+        Set<String> rolesSuplente = Set.of("POLIZA_EV_COMPRADOR", "WORKFLOW_TAREA_COMPLETAR");
+
+        // 1. Delegación puntual independiente (S02-09) NO vinculada a suplencia programada
+        WorkflowInstanceDTO instPuntual = workflowService.startInstance(StartWorkflowInstanceRequest.builder()
+                .applicationCode(APP).processDefinitionKey(KEY).businessKey("SUB-REV-PUNTUAL")
+                .businessEntityType("DEMO_SUB").businessEntityId("SUB-REV-PUNTUAL").costCenterCode("9079")
+                .build(), SOL);
+        CompleteWorkflowTaskRequest c0 = new CompleteWorkflowTaskRequest();
+        c0.setAction("COMPLETE");
+        String taskPuntualId = workflowService.completeTask(instPuntual.getActiveTasks().get(0).getTaskId(), c0, SOL, ROLES_SOL)
+                .getActiveTasks().get(0).getTaskId();
+        workflowService.delegateTask(taskPuntualId, com.rassini.workflow.dto.DelegateWorkflowTaskRequest.builder()
+                .delegateUsername(suplente)
+                .reason("Delegación puntual independiente")
+                .build(), titular, ROLES_AUT);
+
+        // 2. Suplencia programada activa -> genera 2 tareas (una se completa, otra queda pendiente al vencer)
+        WorkflowApproverSubstitutionDTO subExp = substitutionService.createSubstitution(CreateSubstitutionRequest.builder()
+                .substituteUsername(suplente)
+                .applicationCode(APP)
+                .processDefinitionKey(KEY)
+                .startsAt(LocalDateTime.now().minusMinutes(5))
+                .endsAt(LocalDateTime.now().plusHours(1))
+                .reason("Vacaciones prueba vencimiento")
+                .includePendingTasks(false)
+                .build(), titular);
+
+        WorkflowInstanceDTO instComp = workflowService.startInstance(StartWorkflowInstanceRequest.builder()
+                .applicationCode(APP).processDefinitionKey(KEY).businessKey("SUB-REV-COMP")
+                .businessEntityType("DEMO_SUB").businessEntityId("SUB-REV-COMP").costCenterCode("9079")
+                .variables(java.util.Map.of("nominalApprover", titular))
+                .build(), SOL);
+        String taskCompId = workflowService.completeTask(instComp.getActiveTasks().get(0).getTaskId(), c0, SOL, ROLES_SOL)
+                .getActiveTasks().get(0).getTaskId();
+        CompleteWorkflowTaskRequest approveReq = new CompleteWorkflowTaskRequest();
+        approveReq.setAction("APPROVE");
+        approveReq.setComment("Aprobada antes de vencer");
+        workflowService.completeTask(taskCompId, approveReq, suplente, rolesSuplente);
+
+        WorkflowInstanceDTO instExp = workflowService.startInstance(StartWorkflowInstanceRequest.builder()
+                .applicationCode(APP).processDefinitionKey(KEY).businessKey("SUB-REV-EXP")
+                .businessEntityType("DEMO_SUB").businessEntityId("SUB-REV-EXP").costCenterCode("9079")
+                .variables(java.util.Map.of("nominalApprover", titular))
+                .build(), SOL);
+        String taskExpId = workflowService.completeTask(instExp.getActiveTasks().get(0).getTaskId(), c0, SOL, ROLES_SOL)
+                .getActiveTasks().get(0).getTaskId();
+
+        // Suplente ve la tarea pendiente mientras la suplencia está activa
+        assertTrue(workflowService.getMyTasks(suplente, rolesSuplente, null, APP)
+                .stream().anyMatch(t -> taskExpId.equals(t.getTaskId())));
+
+        // Forzar vencimiento y ejecutar recuperación (también respaldada en getMyTasks)
+        WorkflowApproverSubstitution subExpEntity = substitutionRepository.findById(subExp.getId()).orElseThrow();
+        subExpEntity.setEndsAt(LocalDateTime.now().minusSeconds(5));
+        substitutionRepository.saveAndFlush(subExpEntity);
+
+        // Titular recupera la tarea pendiente al consultar su bandeja; suplente la pierde
+        var titularInbox = workflowService.getMyTasks(titular, ROLES_AUT, null, APP);
+        assertTrue(titularInbox.stream().anyMatch(t -> taskExpId.equals(t.getTaskId()) && titular.equals(t.getAssignee())));
+        var suplenteInbox = workflowService.getMyTasks(suplente, rolesSuplente, null, APP);
+        assertTrue(suplenteInbox.stream().noneMatch(t -> taskExpId.equals(t.getTaskId())));
+
+        // Suplente pierde autorización tras vencer
+        assertThrows(org.springframework.security.access.AccessDeniedException.class, () ->
+                workflowService.completeTask(taskExpId, approveReq, suplente, rolesSuplente));
+
+        // Delegación puntual independiente NO fue revertida
+        assertTrue(suplenteInbox.stream().anyMatch(t -> taskPuntualId.equals(t.getTaskId())));
+
+        // Idempotencia: repetir barrido no duplica reversiones
+        assertEquals(0, substitutionService.processExpiredSubstitutionsAndDelegations());
+
+        // 3. Cancelación anticipada revierte tarea pendiente al titular inmediatamente
+        WorkflowApproverSubstitutionDTO subCancel = substitutionService.createSubstitution(CreateSubstitutionRequest.builder()
+                .substituteUsername(suplente)
+                .applicationCode(APP)
+                .processDefinitionKey(KEY)
+                .startsAt(LocalDateTime.now().minusMinutes(5))
+                .endsAt(LocalDateTime.now().plusHours(2))
+                .reason("Viaje cancelado")
+                .includePendingTasks(false)
+                .build(), titular);
+
+        WorkflowInstanceDTO instCancel = workflowService.startInstance(StartWorkflowInstanceRequest.builder()
+                .applicationCode(APP).processDefinitionKey(KEY).businessKey("SUB-REV-CANCEL")
+                .businessEntityType("DEMO_SUB").businessEntityId("SUB-REV-CANCEL").costCenterCode("9079")
+                .variables(java.util.Map.of("nominalApprover", titular))
+                .build(), SOL);
+        String taskCancelId = workflowService.completeTask(instCancel.getActiveTasks().get(0).getTaskId(), c0, SOL, ROLES_SOL)
+                .getActiveTasks().get(0).getTaskId();
+
+        substitutionService.cancelSubstitution(subCancel.getId(),
+                CancelSubstitutionRequest.builder().reason("Regreso anticipado").build(), titular);
+
+        var titularAfterCancel = workflowService.getMyTasks(titular, ROLES_AUT, null, APP);
+        assertTrue(titularAfterCancel.stream().anyMatch(t -> taskCancelId.equals(t.getTaskId()) && titular.equals(t.getAssignee())));
+        assertTrue(workflowService.getMyTasks(suplente, rolesSuplente, null, APP)
+                .stream().noneMatch(t -> taskCancelId.equals(t.getTaskId())));
+    }
 }
