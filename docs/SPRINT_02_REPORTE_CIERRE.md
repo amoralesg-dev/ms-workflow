@@ -52,3 +52,23 @@ Las seis actividades del Sprint 2 (`S02-01` a `S02-06`) fueron completadas y ver
 - **27/27 pruebas automatizadas en verde (`BUILD SUCCESS`).**
 - **MySQL 8.0.45 validado en esquema aislado (`rassini_workflow_s0201_test`) sin tocar `rassini_workflow_db`.**
 - **Sin commits, push, PR ni despliegues realizados** (en espera de autorización formal).
+
+
+---
+
+## Cierre Definitivo de Publicación — Sprint 02 (2026-12-15)
+
+### Commits publicados
+
+| Repositorio | Rama(s) | Commit SHA | Estado |
+|---|---|---|---|
+| `ms-workflow` | `dev`, `qa`, `main`, `feature/sprint2` | `0ac29850ed635ecb1ba81012d6af1050d07de43f` | Publicado y sincronizado (63/63 pruebas PASS) |
+| `employee-portal-ui` | `feature/cambios-workflow` | `eea7c2a37218b296c70e0a878adcd53ebdb9128d` | Publicado en rama feature (`ng build` PASS) |
+| `employee-portal` | `feature/cambios-workflow` | `840d279aed376b7aca1a03f65c4143fe20c4daa7` | Publicado en rama feature |
+
+### Pendientes de liberación (fuera de Sprint 02 — sin reabrir el sprint)
+
+1. Promoción controlada de `employee-portal-ui` (`feature/cambios-workflow` → `dev` → `qa` → `main`) bajo ventana autorizada de despliegue.
+2. Homologación de `.github/workflows/ci-dev.yml` en `ms-workflow` (`DEV` → `dev`) y configuración definitiva de pipelines `qa`/`prod` conforme a [ESTRATEGIA_DESPLIEGUE_MS_WORKFLOW.md](ESTRATEGIA_DESPLIEGUE_MS_WORKFLOW.md).
+
+**Decisión:** Sprint 02 formalmente cerrado; se continúa con el **Sprint 03** del plan vigente de 10 sprints.
