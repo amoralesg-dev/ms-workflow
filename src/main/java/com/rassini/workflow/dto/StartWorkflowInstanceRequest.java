@@ -33,5 +33,7 @@ public class StartWorkflowInstanceRequest {
 
     private String costCenterCode;
 
+    private String requestedBy;
+
     private Map<String, Object> variables;
 }

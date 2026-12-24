@@ -227,7 +227,35 @@ public class WorkflowEngineServiceImpl implements WorkflowEngineService {
         if (request.getVariables() != null) {
             vars.putAll(request.getVariables());
         }
-        String effectiveUser = (requestedBy != null && !requestedBy.isBlank()) ? requestedBy : "solicitante";
+        String technicalActor = (requestedBy != null && !requestedBy.isBlank()) ? requestedBy.trim() : "solicitante";
+        String delegatedRequestedBy = (request.getRequestedBy() != null && !request.getRequestedBy().isBlank())
+                ? request.getRequestedBy().trim() : null;
+        boolean isTechnicalS2sCaller = "SYSTEM_SERVICE".equalsIgnoreCase(technicalActor);
+
+        String effectiveUser;
+        if (isTechnicalS2sCaller) {
+            if (delegatedRequestedBy != null) {
+                if ("SYSTEM_SERVICE".equalsIgnoreCase(delegatedRequestedBy)) {
+                    throw new AccessDeniedException("SYSTEM_SERVICE no puede delegarse como solicitante humano.");
+                }
+                delegateIdentityValidationService.assertActiveIamUser(delegatedRequestedBy);
+                effectiveUser = delegatedRequestedBy;
+                vars.put("initiatedByService", technicalActor);
+                log.info("[MS-WORKFLOW][S2S-DELEGATED] technicalActor={} delegatedRequestedBy={} businessKey={}",
+                        technicalActor, effectiveUser, request.getBusinessKey().trim());
+            } else if ("EVALUACION_PROVEEDORES".equalsIgnoreCase(procKey)) {
+                throw new AccessDeniedException(
+                        "El proceso EVALUACION_PROVEEDORES requiere una identidad humana válida (requestedBy) y no admite SYSTEM_SERVICE como solicitante.");
+            } else {
+                effectiveUser = technicalActor;
+            }
+        } else {
+            if (delegatedRequestedBy != null && !delegatedRequestedBy.equalsIgnoreCase(technicalActor)) {
+                throw new AccessDeniedException(
+                        "No está autorizado para iniciar un proceso en nombre de otro usuario (" + delegatedRequestedBy + ").");
+            }
+            effectiveUser = technicalActor;
+        }
         String costCenter = null;
         if (request.getCostCenterCode() != null && !request.getCostCenterCode().isBlank()) {
             costCenter = request.getCostCenterCode().trim();
